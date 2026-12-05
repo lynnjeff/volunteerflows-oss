@@ -398,6 +398,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .slot { padding: var(--s-4) var(--s-3) var(--s-4) var(--s-5); }
 .slot .top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 32px; }
 .slot .time { margin-top: var(--s-1); }
+.slot .ev-title { font-size: var(--fs-caption); line-height: var(--lh-caption, 18px); font-weight: 500; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot.full .ev-title { color: var(--muted-ink); }
 .slot.full .chip.full { padding-right: 0; }
 
 /* dashboard: earlier-hours summary row */

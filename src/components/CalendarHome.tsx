@@ -436,10 +436,11 @@ export function CalendarHome({
                   <div key={s.id}
                     className={`slot${mine ? " yours" : ""}${full ? " full" : ""}`}
                     role="button" tabIndex={full ? -1 : 0} aria-disabled={full || undefined}
-                    aria-label={`${s.title}, ${range}, ${mine ? "booked by you" : past ? "past" : left <= 0 ? "full" : `${left} left`}`}
+                    aria-label={`${s.event_title && s.event_title !== s.title ? `${s.event_title}, ` : ""}${s.title}, ${range}, ${mine ? "booked by you" : past ? "past" : left <= 0 ? "full" : `${left} left`}`}
                     onClick={() => { if (!full) { setSheetError(null); setSheet(s); } }}
                     onKeyDown={(e) => { if (!full && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setSheetError(null); setSheet(s); } }}>
                     <div className="main">
+                      {s.event_title && s.event_title !== s.title ? <div className="ev-title">{s.event_title}</div> : null}
                       <div className="top">
                         <span className="name">{s.title}</span>
                         {mine ? <span className="chip yours">Yours</span>
