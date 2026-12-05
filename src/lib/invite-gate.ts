@@ -9,7 +9,7 @@ import { safeNextPath } from "@/lib/safe-next";
  * Legal's wording. Same text for everyone; does not say whether an account exists.
  */
 export const GOOGLE_FIRST_TIME_MESSAGE =
-  "First time signing in? Open your invitation, school link, or family code first, then sign in with the code we email you. After that you can also use Google. No invitation or link? Ask your school's volunteer coordinator.";
+  "First time signing in? Use the code we email you first. Enter the email address your school has on file, or open your invitation, school link, or family code first. After that you can also use Google. Not sure which email to use? Ask your school's volunteer coordinator.";
 
 /** Shown after an uninvited first-time Google sign-in is refused. Does not say whether an account exists. */
 export const SIGNIN_REFUSED_MESSAGE =

@@ -525,12 +525,13 @@ def notice_text(addr):
     return (body.get("HTML", "") or "") + (body.get("Text", "") or "") + (body.get("Subject", "") or "")
 
 deadline = time.time() + 8
-while time.time() < deadline and not (mails(E_vic) or mails(E_atk)):
+while time.time() < deadline and not (mails(E_vic) and mails(E_atk)):
     time.sleep(0.3)
 
 def check_notice(addr, label):
     text = notice_text(addr)
     if not text:
+        check(f"SA-VF-1 {label} notice was mailed", False, "no mail within 8s")
         return
     check(f"SA-VF-1 {label} notice has no code or link", "{{ .Token }}" not in text and "http" not in text.lower() and not re.search(r"\b\d{6}\b", text), "unexpected token or link")
     check(f"SA-VF-1 {label} notice says the email was not changed", "was not changed" in text.lower() or "nothing was changed" in text.lower(), "wording")
