@@ -4,6 +4,9 @@
   // https://supabase.com/docs/guides/local-development/cli/config
   // A string used to distinguish different Supabase projects on the same host. Defaults to the
   // working directory name when running `supabase init`.
+  // If another local Supabase stack already uses these ports or this name, see "If those Supabase ports or the project name
+  // are already taken" in the README for a one-line sed that renames the project and moves 543xx to 583xx.
+  // These are LOCAL development values: do not push this file to a hosted project unchanged (README, Go live, step 5).
   "project_id": "volunteerflows-oss",
 
   "api": {

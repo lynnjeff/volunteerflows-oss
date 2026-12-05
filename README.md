@@ -14,6 +14,8 @@ VolunteerFlows is for adults. Children never have accounts. A family may record 
 
 **Built by directing Grok Bot agents.** The author is not a software engineer. The code, the database migrations and the security reviews were produced by AI agents (Grok Bot) that were directed, reviewed and shipped by a person. Read the code and test it for yourself before trusting it with real data.
 
+**Using an AI assistant to set this up?** Point it at [`AGENTS.md`](AGENTS.md). It is one ordered checklist with copy-paste commands and a list of what the assistant must ask you first (accounts, domain, legal details), and it follows this README.
+
 ## Stack
 
 - [Next.js](https://nextjs.org) 15 (App Router) and React 19, TypeScript
