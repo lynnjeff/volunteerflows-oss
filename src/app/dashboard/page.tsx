@@ -141,15 +141,6 @@ export default async function DashboardPage({
           appUserId={membership.user.id}
           rows={upcoming.map((r) => ({ id: r.id, slot_id: r.slot_id, title: r.event_slots!.title, start_at: r.event_slots!.start_at, end_at: r.event_slots!.end_at, location: r.event_slots!.location, who: shared ? nameOf(r.user_id) : null, mine: r.user_id === me }))}
         />
-        {manualRows.map((m) => (
-          <div className="li" key={m.id}>
-            <div>
-              <div className="l1 trunc">{manTitle(m)}</div>
-              <div className="l2">{manSub(m)}</div>
-            </div>
-            <div className="r"><div className="tnum">{Number(m.hours) < 0 ? `\u2212${fmtHours(-m.hours)}` : fmtHours(m.hours)} h</div></div>
-          </div>
-        ))}
         {fam ? <HoursCalendarRow orgId={membership.user.org_id} origin={siteOrigin(await headers())} familyName={fam.name} openOnLoad={sp.calendar === "1"} /> : null}
       </section>
 
