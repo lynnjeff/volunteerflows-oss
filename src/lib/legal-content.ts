@@ -67,6 +67,7 @@ See section 10 for the rules that apply to children's information.
 **Sign-in (adults)**
 - **Your email address**, and a one-time sign-in code we email to you when you choose to sign in by email. The code expires in 10 minutes and works only once. Our sign-in provider (Supabase) keeps a record of the sign-in, such as the time and the device's IP address, to keep accounts secure.
 - **Or, if you choose "Continue with Google,"** your name and email address from your Google account. Google and our sign-in provider may also keep basic profile details, such as a profile-picture link, with your account. We never see your Google password.
+- If you try "Continue with Google" and you do not have an invitation (and you are not creating a new school when that option is on), we do not create a VolunteerFlows profile for you. We try to delete the sign-in record right away. If we cannot delete it, we block the sign-in and may keep a blocked record (your email, name, and any profile-picture link Google provided) until we can delete it or you ask us to delete it (section 11).
 - We do not use passwords. The app offers only these two ways to sign in.
 
 **Your profile**
@@ -229,7 +230,7 @@ VolunteerFlows helps a school or similar group (an "Organization," for example a
 ## 2. Who can use it
 - **You must be 18 or older.** The Service is for parents and guardians who volunteer, and for an Organization's administrators.
 - **Children may not use the Service or have accounts.** If you let a child use your account, you are responsible for what they do.
-- Access is **by invitation** from an Organization (an invitation link, a family link or code, or an email invitation).
+- Access to an Organization is **by invitation** (an invitation link, a family link or code, or an email invitation). If the operator has turned on school creation, a person may also create a new Organization and become its first administrator, without an invitation.
 - If you use the Service for an Organization (for example as an administrator), you promise that you are allowed to act for it.
 
 ## 3. Your account

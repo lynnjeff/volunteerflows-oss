@@ -2,9 +2,8 @@
 
 import { createClient as createAnonJs } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isStartPath, selfServeSignupEnabled } from "@/lib/self-serve";
-import { safeNextPath } from "@/lib/safe-next";
-import { EMAIL_RE, inviteFromNext, isAlreadyExists, isRateLimit, normalizeEmail } from "@/lib/signin-code";
+import { clearInviteRefusalForEmail, firstTimeSignInAllowed } from "@/lib/invite-gate";
+import { EMAIL_RE, isAlreadyExists, isRateLimit, normalizeEmail } from "@/lib/signin-code";
 
 export type RequestSignInCodeResult = { ok: true } | { ok: false; error: "rate" };
 
@@ -29,7 +28,9 @@ async function sendCode(email: string) {
  * Auth user is created only when the address has an open imported invite, a
  * valid school invite token, a valid family-join code, or self-serve school
  * creation is on and the person is heading to /start. Uninvited addresses get
- * the same "check your email" result and no Auth user is created.
+ * the same "check your email" result and no Auth user is created. If a leftover
+ * banned Auth user from a refused Google sign-in later becomes invited, the ban
+ * is cleared so the code can be sent.
  */
 export async function requestSignInCodeAction(
   rawEmail: string,
@@ -38,38 +39,26 @@ export async function requestSignInCodeAction(
   const email = normalizeEmail(rawEmail);
   if (!EMAIL_RE.test(email)) return { ok: true };
 
-  const fromNext = inviteFromNext(opts?.nextPath);
-  const inviteToken = (opts?.inviteToken ?? fromNext.inviteToken ?? "").trim();
-  const familyCode = (opts?.familyCode ?? fromNext.familyCode ?? "").trim();
-  const nextPath = safeNextPath(opts?.nextPath, { allowOwnInvite: true, blockStart: !selfServeSignupEnabled() });
-
   const first = await sendCode(email);
   if (!first.error) return { ok: true };
   if (isRateLimit(first.error.message, first.error.status)) return { ok: false, error: "rate" };
 
-  const allowSelfServe = selfServeSignupEnabled() && isStartPath(nextPath);
+  const invited = await firstTimeSignInAllowed({
+    email,
+    inviteToken: opts?.inviteToken,
+    familyCode: opts?.familyCode,
+    nextPath: opts?.nextPath,
+  });
+  if (!invited) return { ok: true };
+
   const admin = createAdminClient();
   if (!admin) {
-    if (allowSelfServe || inviteToken || familyCode) {
-      console.error("requestSignInCodeAction: SUPABASE_SERVICE_ROLE_KEY is not set; cannot create an invited first-time Auth user");
-    }
+    console.error("requestSignInCodeAction: SUPABASE_SERVICE_ROLE_KEY is not set; cannot create an invited first-time Auth user");
     return { ok: true };
   }
 
-  let invited = allowSelfServe;
-  if (!invited) {
-    const { data, error } = await admin.rpc("email_code_signup_allowed", {
-      p_email: email,
-      p_invite_token: inviteToken,
-      p_family_code: familyCode,
-    });
-    if (error) {
-      console.error("requestSignInCodeAction: invite check failed");
-      return { ok: true };
-    }
-    invited = data === true;
-  }
-  if (!invited) return { ok: true };
+  // Lift a leftover ban from an earlier uninvited Google sign-in now that they are invited.
+  await clearInviteRefusalForEmail(email);
 
   const created = await admin.auth.admin.createUser({ email, email_confirm: true });
   if (created.error && !isAlreadyExists(created.error.message)) {

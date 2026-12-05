@@ -70,7 +70,7 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Anon / publishable key. Public by design; row level security protects the data |
-| `SUPABASE_SERVICE_ROLE_KEY` | for invited first-time email-code sign-in | Server only. Never expose it to the browser. The app uses it only to create an Auth user after a school invite, family-join code, or imported email checks out. Existing users can get a code without it |
+| `SUPABASE_SERVICE_ROLE_KEY` | for invited first-time email-code sign-in | Server only. Never expose it to the browser. The app uses it only to create an Auth user after a school invite, family-join code, or imported email checks out, to delete an uninvited first-time Google sign-in, and to lift a leftover ban if that person later gets an invite. Existing users can get a code without it |
 | `NEXT_PUBLIC_SITE_URL` | in production | Your public https address, used in invite and email links |
 | `NEXT_PUBLIC_OPERATOR_NAME`, `_OPERATOR_ADDRESS`, `_CONTACT_EMAIL`, `_GOVERNING_LAW`, `_LEGAL_EFFECTIVE_DATE` | before real use | Who runs this deployment. Shown in the Privacy Policy, Terms, consent text and email footers. Defaults are obvious placeholders |
 | `RESEND_API_KEY` | for email | Resend API key (server only) |
@@ -91,7 +91,7 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
    - Authentication, Hooks (or Auth Hooks): enable the **Custom Access Token** hook and point it at `pg-functions://postgres/vf_auth_hooks/custom_access_token` (created by migration `032`). If this hook is missing or mis-pointed, sign-in fails closed. Hosted Auth does not pick this up from `config.jsonc` automatically.
    - Optional: enable **Google** and add your OAuth client id and secret if you want Google as a second sign-in method.
    - Add `https://<your-domain>/auth/callback` to the allowed redirect URLs, and set the Site URL to your domain.
-   - Set `SUPABASE_SERVICE_ROLE_KEY` on the host (server only). The app uses it only to create an Auth user for an invited first-time email-code sign-in, after checking the invite. Do not put it in any `NEXT_PUBLIC_` variable.
+   - Set `SUPABASE_SERVICE_ROLE_KEY` on the host (server only). The app uses it only to create an Auth user for an invited first-time email-code sign-in, after checking the invite, to delete an uninvited first-time Google sign-in, and to lift a leftover ban if that person later gets an invite. Do not put it in any `NEXT_PUBLIC_` variable.
    - Custom SMTP is required in production so Auth can deliver the codes.
 3. Create a Vercel project from this repo and set the environment variables above (`NEXT_PUBLIC_*` values are baked in at build time).
 4. Email reminders are off for every school until its administrator turns them on. To let the daily job run, store the hash of your `CRON_SECRET` in the database once (run in the SQL editor; avoid putting the secret in shell history):
