@@ -40,7 +40,9 @@ supabase start
 
 # 3. Configure the app
 cp .env.example .env.local
-#    Paste the anon key into NEXT_PUBLIC_SUPABASE_ANON_KEY. The other values are fine for local use.
+#    Paste the anon key into NEXT_PUBLIC_SUPABASE_ANON_KEY, and the service_role key into
+#    SUPABASE_SERVICE_ROLE_KEY (server only; never NEXT_PUBLIC_). The service role key is
+#    used only to create an Auth user for an invited first-time email-code sign-in.
 
 npm run dev        # http://localhost:3000
 ```
@@ -62,12 +64,13 @@ After that, administrators invite parents with invite links, and families join e
 
 ## Environment variables
 
-All names are in [`.env.example`](.env.example). Values there are placeholders. **Never commit `.env.local`**, and never put a Supabase `service_role` key in any variable that starts with `NEXT_PUBLIC_` (this app does not need that key at all).
+All names are in [`.env.example`](.env.example). Values there are placeholders. **Never commit `.env.local`**, and never put a Supabase `service_role` key in any variable that starts with `NEXT_PUBLIC_`.
 
 | Variable | Needed | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Anon / publishable key. Public by design; row level security protects the data |
+| `SUPABASE_SERVICE_ROLE_KEY` | for invited first-time email-code sign-in | Server only. Never expose it to the browser. The app uses it only to create an Auth user after a school invite, family-join code, or imported email checks out. Existing users can get a code without it |
 | `NEXT_PUBLIC_SITE_URL` | in production | Your public https address, used in invite and email links |
 | `NEXT_PUBLIC_OPERATOR_NAME`, `_OPERATOR_ADDRESS`, `_CONTACT_EMAIL`, `_GOVERNING_LAW`, `_LEGAL_EFFECTIVE_DATE` | before real use | Who runs this deployment. Shown in the Privacy Policy, Terms, consent text and email footers. Defaults are obvious placeholders |
 | `RESEND_API_KEY` | for email | Resend API key (server only) |
@@ -87,7 +90,9 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
    - Email templates (Authentication, Email Templates): set **Confirm sign up** and **Magic link** (and, to be safe, **Reset password** and **Change email**) to the files in `supabase/templates/`. Each must include `{{ .Token }}` and must **not** include a sign-in link. Some email scanners open links automatically, which would sign the opener in.
    - Authentication, Hooks (or Auth Hooks): enable the **Custom Access Token** hook and point it at `pg-functions://postgres/vf_auth_hooks/custom_access_token` (created by migration `032`). If this hook is missing or mis-pointed, sign-in fails closed. Hosted Auth does not pick this up from `config.jsonc` automatically.
    - Optional: enable **Google** and add your OAuth client id and secret if you want Google as a second sign-in method.
-   - Add `https://<your-domain>/auth/callback` to the allowed redirect URLs, and set the Site URL to your domain. Custom SMTP is required in production so Auth can deliver the codes.
+   - Add `https://<your-domain>/auth/callback` to the allowed redirect URLs, and set the Site URL to your domain.
+   - Set `SUPABASE_SERVICE_ROLE_KEY` on the host (server only). The app uses it only to create an Auth user for an invited first-time email-code sign-in, after checking the invite. Do not put it in any `NEXT_PUBLIC_` variable.
+   - Custom SMTP is required in production so Auth can deliver the codes.
 3. Create a Vercel project from this repo and set the environment variables above (`NEXT_PUBLIC_*` values are baked in at build time).
 4. Email reminders are off for every school until its administrator turns them on. To let the daily job run, store the hash of your `CRON_SECRET` in the database once (run in the SQL editor; avoid putting the secret in shell history):
    ```sql

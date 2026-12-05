@@ -9,6 +9,10 @@
  * does not include one). Do not promise that AI providers cannot train on the data
  * unless your contract with them says so. Change the Google / Supabase / Vercel /
  * Resend list if you use different services.
+ * Sign-in codes: the Privacy Policy Resend row includes "and one-time sign-in codes" on the
+ * basis that Supabase Auth sends those codes through Resend SMTP (the same account as other
+ * mail). If a deployment uses Supabase's own mailer instead, drop that phrase from the Resend
+ * row and change the Supabase row's "What for" cell to "Database, sign-in, and sending sign-in code emails".
  * Deployment details come from src/lib/config.ts ({{OPERATOR_NAME}}, {{OPERATOR_ADDRESS}}, {{CONTACT_EMAIL}},
  * {{GOVERNING_LAW}}, {{GO_LIVE_DATE}}), set through NEXT_PUBLIC_* environment variables.
  * To change the text: edit the Markdown below. Only a safe Markdown subset is rendered (see src/lib/legal-markdown.ts):
@@ -61,8 +65,9 @@ See section 10 for the rules that apply to children's information.
 ## 3. What information the app handles
 
 **Sign-in (adults)**
-- Your email address, which you type on the sign-in screen so we can email you a 6-digit sign-in code. We do not use or store account passwords.
-- If you choose "Continue with Google," your name and email address from your Google account. Google and our sign-in provider may also keep basic profile details, such as a profile-picture link, with your account. We never see your Google password.
+- **Your email address**, and a one-time sign-in code we email to you when you choose to sign in by email. The code expires in 10 minutes and works only once. Our sign-in provider (Supabase) keeps a record of the sign-in, such as the time and the device's IP address, to keep accounts secure.
+- **Or, if you choose "Continue with Google,"** your name and email address from your Google account. Google and our sign-in provider may also keep basic profile details, such as a profile-picture link, with your account. We never see your Google password.
+- We do not use passwords. The app offers only these two ways to sign in.
 
 **Your profile**
 - Your full name as you enter it, an optional phone number, your role (parent or administrator), the school you belong to, and when you joined.
@@ -130,7 +135,7 @@ These companies and tools process information for us only to provide their servi
 |---|---|---|
 | **Supabase** (say where your database is hosted, for example in the United States) | Database and sign-in | All information in section 3 |
 | **Vercel** | Hosting the website and app | Web traffic, request logs, and the app code that processes your information |
-| **Resend** | Delivering email | Recipient email address, first name, and email content (school name, shift details, hours status, family name in hours reminders). Resend keeps its own copy of sent email for a limited time. |
+| **Resend** | Delivering email | Recipient email address, first name, and email content (school name, shift details, hours status, family name in hours reminders, and one-time sign-in codes). Resend keeps its own copy of sent email for a limited time. |
 | **Google** | Optional "Continue with Google" sign-in | If you choose it, Google tells us your name and email. Google's own privacy policy applies to your Google account. |
 
 When you tap a button to add a shift to Google Calendar or Outlook, you go to that company's site or app, and we send it only the shift details in that link. A calendar subscription link you give to a calendar app lets that app fetch your family's shifts.
@@ -151,6 +156,7 @@ We do not use advertising cookies, third-party analytics, social-media pixels or
 
 - Emails come from a sending address configured for this deployment, with a display name like "School Name via VolunteerFlows," on behalf of the school. They are sent by {{OPERATOR_NAME}}, {{OPERATOR_ADDRESS}}, and our postal address appears in each email.
 - Types: **invitations** (a school invited this email address), **sign-up confirmations**, **shift reminders** (the day before), and **hours reminders** (monthly, for families behind pace). Emails go out only once the school turns email on, and the school decides which types are switched on.
+- **Sign-in code emails** are sent only when you ask to sign in by email. They are needed to use the app, so they have no unsubscribe link and are sent even if the school has not turned other emails on.
 - **Reminders, hours reminders and sign-up confirmations** include an unsubscribe link and a one-click unsubscribe option that stops all three for your family. We stop them promptly, and in any case within 10 business days.
 - **Invitation emails do not have an unsubscribe link.** If you do not want invitations, write to {{CONTACT_EMAIL}} and we will stop them.
 - We do not send advertising or newsletters through VolunteerFlows.
@@ -189,7 +195,7 @@ We keep a school's information while the school uses VolunteerFlows, so it can f
 
 ## 12. Security
 
-We use reasonable measures to protect information, including: encrypted connections (HTTPS); email-code sign-in or optional Google sign-in (we do not store passwords); database rules that limit each person to their own school's information and each parent to their own family; one-time-use invitation links stored only as a one-way hash; a hard-to-guess private calendar link; admin-only reports; and limits on automated abuse. No system is perfectly secure and we cannot promise absolute security.
+We use reasonable measures to protect information, including: encrypted connections (HTTPS); sign-in with Google or a single-use, short-lived emailed code (we do not use or store passwords); database rules that limit each person to their own school's information and each parent to their own family; one-time-use invitation links stored only as a one-way hash; a hard-to-guess private calendar link; admin-only reports; and limits on automated abuse. No system is perfectly secure and we cannot promise absolute security.
 
 **If there is a breach.** If we confirm that information we hold for a school was accessed without authorization, we will tell the affected school within 72 hours of confirming it, and help it notify families where required. We will notify affected people as the law that applies to us requires.
 
@@ -227,7 +233,7 @@ VolunteerFlows helps a school or similar group (an "Organization," for example a
 - If you use the Service for an Organization (for example as an administrator), you promise that you are allowed to act for it.
 
 ## 3. Your account
-- You sign in with an emailed 6-digit code, or optionally with a Google account. Keep your email and, if you use it, your Google account secure. You are responsible for activity under your account.
+- You sign in either with a Google account or with a one-time code we email to you. Keep your Google account and your email account secure, and don't share sign-in codes. You are responsible for activity under your account.
 - Give accurate information.
 - Invitation links, family codes and calendar links give access. Do not share them with people who should not have it. You can reset your family code and calendar link in the app.
 - Tell us right away at {{CONTACT_EMAIL}} if you think someone else has used your account or a link.

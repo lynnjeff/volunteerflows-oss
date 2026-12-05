@@ -30,7 +30,7 @@ export function FamilyJoin({ code, familyName, orgName, signedIn, email, isMembe
             : "This family link is invalid or was replaced."}
       </p>
       {!signedIn ? (
-        <SignInPanel nextPath={`/invite/family/${code}`} sendLabel="Send code to join" googleLabel="Continue with Google to join" />
+        <SignInPanel nextPath={`/invite/family/${code}`} familyCode={code} sendLabel="Send code to join" googleLabel="Continue with Google to join" />
       ) : !familyName ? (
         <p className="form-error" role="alert">Ask a family member for a fresh link (Profile → Family).</p>
       ) : isMember ? (

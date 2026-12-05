@@ -9,14 +9,18 @@ export function SignInPanel({
   nextPath = "/dashboard",
   sendLabel = "Send code",
   googleLabel = "Continue with Google",
+  inviteToken,
+  familyCode,
 }: {
   nextPath?: string;
   sendLabel?: string;
   googleLabel?: string;
+  inviteToken?: string;
+  familyCode?: string;
 }) {
   return (
     <div className="signin-panel">
-      <EmailCodeSignIn nextPath={nextPath} sendLabel={sendLabel} />
+      <EmailCodeSignIn nextPath={nextPath} sendLabel={sendLabel} inviteToken={inviteToken} familyCode={familyCode} />
       <p className="signin-or" role="separator">
         or
       </p>

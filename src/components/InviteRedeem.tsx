@@ -65,6 +65,7 @@ export function InviteRedeem({
       ) : (
         <SignInPanel
           nextPath={`/invite/${token}`}
+          inviteToken={token}
           sendLabel="Send code to join"
           googleLabel="Continue with Google to join"
         />

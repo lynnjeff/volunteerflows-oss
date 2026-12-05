@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/safe-next";
+import { requestSignInCodeAction } from "@/app/actions/signin-code";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_SECONDS = 60;
@@ -19,9 +20,13 @@ function completeHref(nextPath: string) {
 export function EmailCodeSignIn({
   nextPath = "/dashboard",
   sendLabel = "Send code",
+  inviteToken,
+  familyCode,
 }: {
   nextPath?: string;
   sendLabel?: string;
+  inviteToken?: string;
+  familyCode?: string;
 }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -37,14 +42,10 @@ export function EmailCodeSignIn({
   }, [wait]);
 
   async function sendCode(address: string) {
-    const supabase = createClient();
-    const { error: sendError } = await supabase.auth.signInWithOtp({
-      email: address,
-      options: { shouldCreateUser: true },
-    });
-    if (sendError) {
+    const result = await requestSignInCodeAction(address, { inviteToken, familyCode, nextPath });
+    if (!result.ok) {
       setError(
-        sendError.message.toLowerCase().includes("rate") || sendError.status === 429
+        result.error === "rate"
           ? "Please wait a minute before asking for another code."
           : "Couldn't send the code. Check the address and try again.",
       );
