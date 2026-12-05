@@ -196,6 +196,37 @@ a {
   }
 }
 
+/* Admin on a phone (<= 720px): two-row header (back link, school, avatar; then the section links as a sideways-scrolling strip),
+   and the Overview/Events lists as stacked cards instead of a wide table. */
+@media (max-width: 720px) {
+  .admin-shell .a-top { height: auto; flex-wrap: wrap; padding: var(--s-2) var(--s-4) 0; row-gap: 0; }
+  .admin-shell .a-top .school { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-shell .a-top .me { margin-left: 0; order: 2; }
+  .admin-shell .a-top .me > span:first-child { display: none; }
+  .admin-shell .a-top nav {
+    order: 3; flex: 0 0 100%; min-width: 0; margin: 0 calc(-1 * var(--s-4)); padding: 0 var(--s-4);
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+  }
+  .admin-shell .a-top nav::-webkit-scrollbar { display: none; }
+  .admin-shell .a-top nav a { flex: none; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; scroll-snap-align: center; }
+  .a-head { gap: var(--s-3); }
+  .a-head .btn-a { flex: none; }
+  .panel { padding: var(--s-4); }
+  .sum-list li { align-items: baseline; }
+  .sum-list .k { min-width: 0; }
+  .sum-list .v { white-space: nowrap; }
+  .roster .r-row.head.ev-row { display: none; }
+  .r-row.ev-row {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t s" "d d" "y n";
+    gap: var(--s-1) var(--s-3); padding: var(--s-3) var(--s-4); align-items: center;
+  }
+  .r-row.ev-row > :nth-child(1) { grid-area: t; }
+  .r-row.ev-row > :nth-child(2) { grid-area: y; font-size: 13px; }
+  .r-row.ev-row > :nth-child(3) { grid-area: d; }
+  .r-row.ev-row > :nth-child(4) { grid-area: n; text-align: right; font-size: 13px; color: var(--ink-2); }
+  .r-row.ev-row > :nth-child(5) { grid-area: s; justify-self: end; }
+}
+
 /* Phase 3 admin helpers */
 .r-row.ev-row { grid-template-columns: 2.2fr 1fr 1.6fr 1fr 1fr; text-decoration: none; color: inherit; }
 a.r-row.ev-row:hover { background: var(--hover); }
