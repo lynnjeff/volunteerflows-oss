@@ -2,7 +2,7 @@
 
 Source-available volunteer sign-up and hour tracking code for schools and similar groups (parent associations, clubs, leagues). It is a mobile-first web app (a PWA) that parents can add to their home screen.
 
-> **This repository is source code only, not a hosted service.** Coliena Group LLC does not run a public instance, demo, or sign-up for it, and does not provide hosting, accounts, or support. To use it, you deploy your own copy on your own Supabase, Vercel, and Resend (or other email) accounts, and you pay for and manage that usage yourself. Noncommercial use of the code is free under the license below.
+> **This repository is source code only, not a hosted service for the public.** Coliena Group LLC runs a closely related version of this code as its own service for its clients, but it does not host separate or private instances of this repository for others, and it provides no free hosting, accounts, or support for self-hosted copies. If you deploy your own copy, you run it on your own Supabase, Vercel, and Resend (or other email) accounts, you pay for that usage yourself, and you are the operator responsible for it. Personal and other noncommercial use, including by schools and charities, is free under the license below. For a commercial license or to become a Coliena customer, contact jeff@colienagroup.com.
 
 - Parents sign in with an emailed 6-digit code (Google is optional), join their family, and sign up for shifts.
 - Administrators create events and shifts, take attendance, adjust hours, import families from a CSV, and export reports to Excel.
