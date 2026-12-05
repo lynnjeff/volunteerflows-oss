@@ -1,6 +1,6 @@
 # Local Auth probe
 
-Talks to a local `supabase start` only (fake data). Do not point it at a hosted project, and do not commit its output. URLs and keys are read from `supabase status` at run time.
+Talks to a local `supabase start` only (fake data). URLs and keys are read from `supabase status` at run time. Run it once the stack has been up for about 10 seconds; the script waits for mail itself. Do not point it at a hosted project, and do not commit its output.
 
 ```bash
 # from the repo root

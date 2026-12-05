@@ -39,26 +39,27 @@ def prepare_harness() -> None:
         src / "lib" / "supabase" / "admin.ts": WORK / "lib" / "supabase" / "admin.ts",
         src / "app" / "actions" / "signin-code.ts": WORK / "actions" / "signin-code.ts",
     }
+    aliases = {
+        WORK / "actions" / "signin-code.ts": {
+            "@/lib/supabase/admin": "../lib/supabase/admin.ts",
+            "@/lib/invite-gate": "../lib/invite-gate.ts",
+            "@/lib/signin-code": "../lib/signin-code.ts",
+        },
+        WORK / "lib" / "invite-gate.ts": {
+            "@/lib/supabase/admin": "./supabase/admin.ts",
+            "@/lib/signin-code": "./signin-code.ts",
+            "@/lib/self-serve": "./self-serve.ts",
+            "@/lib/safe-next": "./safe-next.ts",
+        },
+        WORK / "lib" / "signin-code.ts": {
+            "@/lib/safe-next": "./safe-next.ts",
+        },
+    }
     for src_path, dest in copies.items():
-        text = src_path.read_text()
-        text = text.replace('import "server-only";\n', "")
-        text = text.replace('from "@/lib/supabase/admin"', 'from "../lib/supabase/admin.ts"')
-        text = text.replace('from "@/lib/invite-gate"', 'from "../lib/invite-gate.ts"')
-        text = text.replace('from "@/lib/signin-code"', 'from "../lib/signin-code.ts"')
-        text = text.replace('from "@/lib/supabase/admin"', 'from "./supabase/admin.ts"')  # leftover
-        text = text.replace('from "@/lib/self-serve"', 'from "./self-serve.ts"')
-        text = text.replace('from "@/lib/safe-next"', 'from "./safe-next.ts"')
+        text = src_path.read_text().replace('import "server-only";\n', "")
+        for alias, rel in aliases.get(dest, {}).items():
+            text = text.replace(f'from "{alias}"', f'from "{rel}"')
         dest.write_text(text)
-    # Second pass on invite-gate (lives in lib/)
-    p = WORK / "lib" / "invite-gate.ts"
-    t = p.read_text()
-    t = t.replace('from "../lib/supabase/admin.ts"', 'from "./supabase/admin.ts"')
-    t = t.replace('from "../lib/signin-code.ts"', 'from "./signin-code.ts"')
-    p.write_text(t)
-    p = WORK / "lib" / "signin-code.ts"
-    t = p.read_text()
-    t = t.replace('from "../lib/safe-next.ts"', 'from "./safe-next.ts"')
-    p.write_text(t)
     leftover = []
     for f in WORK.rglob("*.ts"):
         body = f.read_text()
@@ -87,9 +88,12 @@ def supabase_status() -> dict:
     if missing:
         sys.exit("supabase status missing " + ", ".join(missing) + "; is the local stack running?")
     # Refuse anything that does not look like a local stack.
-    api = st["API_URL"]
-    if "127.0.0.1" not in api and "localhost" not in api:
+    def is_local(url: str) -> bool:
+        return "127.0.0.1" in url or "localhost" in url
+    if not is_local(st["API_URL"]):
         sys.exit("refusing to run against a non-local API_URL")
+    if not is_local(st["DB_URL"]):
+        sys.exit("refusing to run against a non-local DB_URL")
     return st
 
 
@@ -250,6 +254,25 @@ def exists(uid):
 
 
 ts = str(int(time.time()))
+
+
+def wait_for_mail_ready(max_seconds: int = 90) -> None:
+    """Right after `supabase start`, Auth cannot yet fetch the email templates (the template server is not up),
+    so Auth falls back to its default link email, which has no 6-digit code. Send throwaway codes until one has a code."""
+    deadline = time.time() + max_seconds
+    n = 0
+    while time.time() < deadline:
+        n += 1
+        addr = f"warmup{n}-{ts}@example.test"
+        uid = mk_user(addr)
+        req("POST", "/auth/v1/otp", {"email": addr, "create_user": False})
+        time.sleep(2)
+        if code(addr) is not None:  # a 6-digit code, not Auth's default link email
+            return
+    sys.exit("mail is not being delivered by the local stack; is it fully started?")
+
+
+wait_for_mail_ready()
 ORG = sql(f"insert into public.organizations(name,slug) values ('Test School','ts-{ts}') returning id").split()[0]
 FAM = sql(f"insert into public.families(org_id,name) values ('{ORG}','Fam') returning id").split()[0]
 
@@ -441,6 +464,40 @@ invite(E)
 sql(f"update auth.users set banned_until=null where id='{uid}'")
 r = gate(uid)
 check("M-3i flagged + now invited via callback: ok and flag cleared", r[0] == '"ok"' and userrow(E).split("|")[2] == "false", (r[0], userrow(E).split("|")[2]))
+
+print("=== O-1: invite-check RPC error (must refuse, must not delete)")
+# If someone removes `if (allowed === null) return "refuse"` from gateGoogleSignIn, a brand-new
+# Google user is treated as uninvited when the RPC fails, and is deleted. This row must fail then.
+try:
+    sql("revoke execute on function public.email_code_signup_allowed(text, text, text) from service_role")
+    E, uid = gug("o1g")
+    r = gate(uid)
+    check("O-1 Google new user, RPC error: refuse and Auth user kept", r[0] == '"refuse"' and exists(uid) == "1", (r[0], exists(uid)))
+    E = f"o1a-{ts}@example.test"
+    invite(E)
+    r = act(E)
+    check(
+        "O-1 invited first-timer, RPC error: send, no user created",
+        r[0] == '{"ok":false,"error":"send"}' and userrow(E) == "",
+        r[0],
+    )
+finally:
+    sql("grant execute on function public.email_code_signup_allowed(text, text, text) to service_role")
+
+print("=== SA-VF-1: self-service email change is refused")
+E_atk = f"savf1a-{ts}@example.test"
+E_vic = f"savf1v-{ts}@example.test"
+invite(E_vic)
+uid = mk_user(E_atk)
+req("POST", "/auth/v1/otp", {"email": E_atk, "create_user": False})
+time.sleep(1)
+c = code(E_atk)
+s, b = verify(E_atk, c)
+tok = b.get("access_token")
+s, b = req("PUT", "/auth/v1/user", {"email": E_vic}, bearer=tok)
+check("SA-VF-1 PUT /user email is refused", s >= 400, s)
+check("SA-VF-1 attacker email unchanged", sql(f"select email from auth.users where id='{uid}'") == E_atk)
+check("SA-VF-1 no pending email_change", sql(f"select coalesce(email_change,'') from auth.users where id='{uid}'") == "")
 
 print("=== O-1: 032 is re-runnable; 035 privileges")
 mig = (ROOT / "supabase" / "migrations" / "032_email_code_no_passwords.sql").read_text()

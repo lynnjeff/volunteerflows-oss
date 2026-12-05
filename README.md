@@ -85,7 +85,7 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
 
 1. Create a Supabase project and link it (`supabase link --project-ref <ref>`).
 2. **Order matters.** Do these in this order:
-   1. Apply the migrations: `supabase db push`. This includes `032` (passwords refused), `033` (invite gate), `034` (imported families can claim an invite after an emailed-code sign-in) and `035` (finds a leftover blocked sign-in).
+   1. Apply the migrations: `supabase db push`. This includes `032` (passwords refused), `033` (invite gate), `034` (imported families can claim an invite after an emailed-code sign-in), `035` (finds a leftover blocked sign-in) and `036` (no self-service email change).
    2. Only after `032` is applied, enable the Custom Access Token hook (step 3 below). Enabling the hook before `032` makes **every** sign-in fail with a 500.
    3. Set up Authentication as described in step 3 (provider, templates, OTP settings, SMTP, rate limits).
    4. Set `SUPABASE_SERVICE_ROLE_KEY` and the other environment variables on the host. A missing service key means no one can sign in with Google (existing Google-only users included), and an invited first-time email-code sign-in is told the code could not be sent.
@@ -98,10 +98,10 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
    - Google is optional. If you use it, add your OAuth client id and secret and keep `SUPABASE_SERVICE_ROLE_KEY` set. If you do not use Google, set `auth.external.google.enabled` to `false` in `supabase/config.jsonc` (it ships as `true` with empty credentials, so the Google button will show an error until credentials are added).
    - Add `https://<your-domain>/auth/callback` to the allowed redirect URLs, and set the Site URL to your domain.
    - **Custom SMTP is required in production** so Auth can deliver the codes. The Privacy Policy template says sign-in codes go out through Resend; that is true only if you set Resend as Supabase's SMTP server. If you use Supabase's own mailer or another provider, edit the Resend row and the sign-in bullets in `src/lib/legal-content.ts`.
-   - **Rate limits (hosted).** Raise the emails-per-hour limit well above Supabase's low default (the local `config.jsonc` value of 2 is only for development) so a school's sign-ins in one morning are not blocked. Set the token verifications limit (`token_verifications`, per 5 minutes per IP) to **30** (Supabase's default); a school on one Wi-Fi network shares it.
+   - **Rate limits (hosted).** Raise the emails-per-hour limit well above Supabase's low default (the local `config.jsonc` value of 2 is only for development) so a school's sign-ins in one morning are not blocked. Set the token verifications limit (`token_verifications`, per 5 minutes per IP) to **30** (Supabase's default); a school on one Wi-Fi network shares it. Keep it at or below that: Supabase Auth does not cap wrong guesses per code, so this per-IP limit and the 10-minute expiry are what stop someone guessing a 6-digit code. Leave the hosted rate-limit header as Supabase sets it (per-IP limits are skipped without it, as in a local `supabase start`).
    - **Known limit: shared server IP.** Code requests are made by this app's server, not by each person's browser, so Supabase's per-IP limits for code requests count everyone on the app server's IP together. Leave generous headroom, and watch for people being told to wait. Making the first request from the browser instead would fix that but would let a visitor tell which addresses already have accounts; that trade-off is open.
    - Don't use the Supabase dashboard's **Invite user** button: it sends Supabase's default link email, which has no code and has no page in this app. Use school invite links, family codes and the import tool instead.
-   - **Leftover blocked sign-ins.** If an uninvited first-time Google sign-in cannot be deleted, the app bans it and sets `app_metadata.vf_invite_refused` to `true`. A later genuine invite lifts the ban automatically. To find them yourself: `select id, email from auth.users where raw_app_meta_data ->> 'vf_invite_refused' = 'true';` and delete them in the dashboard if you want them gone. The app logs a "delete this Auth user by hand" line if even the ban failed.
+   - **Leftover blocked sign-ins.** If an uninvited first-time Google sign-in cannot be deleted, the app bans it and sets `app_metadata.vf_invite_refused` to `true`. A later genuine invite lifts the ban automatically, and so does anyone holding a family code or a multi-use school link who asks for a code for that address. If you ban such a leftover yourself, also set `vf_invite_refused` to `false` (or delete the user), or the app may lift your ban. To find them yourself: `select id, email from auth.users where raw_app_meta_data ->> 'vf_invite_refused' = 'true';` and delete them in the dashboard if you want them gone. The app logs a "delete this Auth user by hand" line if even the ban failed.
 4. Create a Vercel project from this repo, set the environment variables above (`NEXT_PUBLIC_*` values are baked in at build time), and deploy the app.
 5. Email reminders are off for every school until its administrator turns them on. To let the daily job run, store the hash of your `CRON_SECRET` in the database once (run in the SQL editor; avoid putting the secret in shell history):
    ```sql
@@ -118,6 +118,14 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
 - A family code, a multi-use school invite link, or `/start` (when school creation is on) lets whoever holds it create or unblock an account for any address. They still cannot sign in without access to that inbox.
 - A Google-only person with no school profile who signs in from plain `/login` with no invite is refused and their empty Auth record is deleted, however old the account is. That includes someone a school has removed from every school. Nothing of theirs in the app is lost: consent records survive, and related rows are set to null.
 - An email outage (Auth is up, mail is not) is visible only for addresses that already have an account: those people see "Couldn't send the code." An unknown address still gets the generic "check your email" result, because Auth never tries to send mail for an address with no account. A repeat request within 60 seconds is the same kind of difference ("wait a minute" only for existing accounts).
+- People cannot change their own sign-in email (migration `036`). Supabase Auth would otherwise let any signed-in person switch their account to another address once they have the code mailed there, and that account would then join any family a school imported for that address. Change an address by hand with the admin API or Dashboard if a parent asks. Auth may still mail a code for a refused change request; that code does not work.
+
+## Hosted operations
+
+- The database owner or a superuser can disable the no-password trigger, and the no-email-change trigger (`036`). There is no alarm when that happens.
+- Restoring a data-only dump can bring password hashes back. After any restore, re-run `select vf_auth_hooks.clear_stored_passwords();` in the SQL editor.
+- Access tokens issued before the Custom Access Token hook was enabled stay valid for up to 1 hour (a refresh is refused). Sign out all sessions when you first turn the hook on in a hosted project.
+- No CI job runs `tests/auth-probe`. Run it yourself against a local `supabase start` before a release (see Scripts).
 
 ## Before you use it with real families
 
@@ -143,7 +151,7 @@ python3 tests/auth-probe/tests.py
 supabase stop --no-backup
 ```
 
-The script reads URLs and keys from `supabase status`. Do not point it at a hosted project, and do not commit its output.
+The script reads URLs and keys from `supabase status`. Run it once the stack has been up for about 10 seconds; the script waits for mail itself. Do not point it at a hosted project, and do not commit its output.
 
 ## Contributing and security
 
