@@ -7,6 +7,7 @@ import { SignInPanel } from "@/components/SignInPanel";
 import { CONSENT_JOIN, CONSENT_VERSION, consentJoin } from "@/lib/consent";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { ConsentText } from "@/components/ConsentText";
+import { maskEmail } from "@/lib/signin-code";
 
 export function FamilyJoin({ code, familyName, orgName, signedIn, email, isMember }: {
   code: string; familyName: string | null; orgName: string | null; signedIn: boolean; email?: string | null; isMember: boolean;
@@ -37,7 +38,7 @@ export function FamilyJoin({ code, familyName, orgName, signedIn, email, isMembe
         <Link className="btn btn-primary" href="/">You&apos;re already in this family. Go to your hours</Link>
       ) : (
         <>
-          <div className="google-row"><span>Signed in as <b>{email}</b></span></div>
+          <div className="google-row"><span>Signed in as <b>{maskEmail(email)}</b></span></div>
           <ConsentCheckbox checked={agreed} onChange={setAgreed}>
             <ConsentText parts={consentJoin({ family: familyName ?? "", school: orgName ?? "" })} />
           </ConsentCheckbox>

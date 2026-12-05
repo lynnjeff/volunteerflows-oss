@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/safe-next";
 import { requestSignInCodeAction } from "@/app/actions/signin-code";
+import { maskEmail } from "@/lib/signin-code";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESEND_SECONDS = 60;
+const EMPTY = ["", "", "", "", "", ""] as const;
 
 function normalizeEmail(raw: string) {
   return raw.trim().toLowerCase();
@@ -15,6 +17,10 @@ function normalizeEmail(raw: string) {
 function completeHref(nextPath: string) {
   const next = safeNextPath(nextPath, { allowOwnInvite: true });
   return `/auth/complete?next=${encodeURIComponent(next)}`;
+}
+
+function tokenOf(digits: string[]) {
+  return digits.join("");
 }
 
 export function EmailCodeSignIn({
@@ -29,17 +35,25 @@ export function EmailCodeSignIn({
   familyCode?: string;
 }) {
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
+  const [digits, setDigits] = useState<string[]>([...EMPTY]);
   const [step, setStep] = useState<"email" | "code">("email");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [wait, setWait] = useState(0);
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const submitting = useRef(false);
 
   useEffect(() => {
     if (wait <= 0) return;
     const t = window.setTimeout(() => setWait((s) => s - 1), 1000);
     return () => window.clearTimeout(t);
   }, [wait]);
+
+  function focusBox(i: number) {
+    const el = boxes.current[Math.max(0, Math.min(5, i))];
+    el?.focus();
+    el?.select();
+  }
 
   async function sendCode(address: string) {
     let result: Awaited<ReturnType<typeof requestSignInCodeAction>>;
@@ -60,7 +74,8 @@ export function EmailCodeSignIn({
     setError(null);
     setWait(RESEND_SECONDS);
     setStep("code");
-    setCode("");
+    setDigits([...EMPTY]);
+    submitting.current = false;
     return true;
   }
 
@@ -84,19 +99,16 @@ export function EmailCodeSignIn({
     if (wait > 0 || pending) return;
     setPending(true);
     try {
-      await sendCode(normalizeEmail(email));
+      const ok = await sendCode(normalizeEmail(email));
+      if (ok) setDigits([...EMPTY]);
     } finally {
       setPending(false);
     }
   }
 
-  async function onVerify(e: FormEvent) {
-    e.preventDefault();
-    const token = code.replace(/\D/g, "");
-    if (token.length !== 6) {
-      setError("Enter the 6-digit code from the email.");
-      return;
-    }
+  async function verifyToken(token: string) {
+    if (token.length !== 6 || submitting.current || pending) return;
+    submitting.current = true;
     setPending(true);
     setError(null);
     try {
@@ -114,39 +126,122 @@ export function EmailCodeSignIn({
               ? "Sign-in is having trouble right now. Try again in a minute."
               : "That code didn't work. Check it and try again, or ask for a new one.",
         );
+        submitting.current = false;
         setPending(false);
         return;
       }
     } catch {
       setError("Couldn't check the code. Check your connection and try again.");
+      submitting.current = false;
       setPending(false);
       return;
     }
     window.location.assign(completeHref(nextPath));
   }
 
+  async function onVerify(e: FormEvent) {
+    e.preventDefault();
+    const token = tokenOf(digits);
+    if (token.length !== 6) {
+      setError("Enter the 6-digit code from the email.");
+      return;
+    }
+    await verifyToken(token);
+  }
+
+  function applyDigits(next: string[], focusIndex: number, submitIfComplete: boolean) {
+    const trimmed = next.map((d) => d.replace(/\D/g, "").slice(-1));
+    setDigits(trimmed);
+    focusBox(focusIndex);
+    const token = tokenOf(trimmed);
+    if (submitIfComplete && token.length === 6) void verifyToken(token);
+  }
+
+  function onBoxChange(i: number, raw: string) {
+    const incoming = raw.replace(/\D/g, "");
+    if (incoming.length > 1) {
+      const next = [...digits];
+      for (let k = 0; k < incoming.length && i + k < 6; k++) next[i + k] = incoming[k];
+      const filled = Math.min(i + incoming.length, 6);
+      applyDigits(next, filled >= 6 ? 5 : filled, true);
+      return;
+    }
+    const next = [...digits];
+    next[i] = incoming.slice(-1);
+    applyDigits(next, incoming ? i + 1 : i, Boolean(incoming));
+  }
+
+  function onBoxKeyDown(i: number, e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Backspace") {
+      e.preventDefault();
+      const next = [...digits];
+      if (next[i]) {
+        next[i] = "";
+        applyDigits(next, i, false);
+      } else if (i > 0) {
+        next[i - 1] = "";
+        applyDigits(next, i - 1, false);
+      }
+      return;
+    }
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      focusBox(i - 1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      focusBox(i + 1);
+    }
+  }
+
+  function onBoxPaste(e: ClipboardEvent<HTMLInputElement>) {
+    const text = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!text) return;
+    e.preventDefault();
+    const next = Array.from({ length: 6 }, (_, j) => text[j] ?? "");
+    applyDigits(next, text.length >= 6 ? 5 : text.length, true);
+  }
+
+  const token = tokenOf(digits);
+
   if (step === "code") {
     return (
       <form onSubmit={onVerify} className="email-code">
         <p className="reg-sub">
-          We sent a 6-digit code to <b>{email}</b>. Enter it below. It expires in 10 minutes.
+          We sent a 6-digit code to <b>{maskEmail(email)}</b>. Enter it below. It expires in 10 minutes.
         </p>
         <div className="field">
-          <label htmlFor="otp-code">Sign-in code</label>
-          <input
-            id="otp-code"
-            className="input-el otp-el"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            required
-            autoFocus
-          />
+          <span className="otp-legend" id="otp-legend">
+            Sign-in code
+          </span>
+          <div className="otp-boxes" role="group" aria-labelledby="otp-legend">
+            {digits.map((d, i) => (
+              <input
+                key={i}
+                ref={(el) => {
+                  boxes.current[i] = el;
+                }}
+                id={i === 0 ? "otp-digit-1" : undefined}
+                className="input-el otp-box"
+                inputMode="numeric"
+                autoComplete={i === 0 ? "one-time-code" : "off"}
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                pattern="[0-9]*"
+                maxLength={i === 0 ? 6 : 1}
+                value={d}
+                disabled={pending}
+                autoFocus={i === 0}
+                aria-label={`Digit ${i + 1} of 6`}
+                onChange={(e) => onBoxChange(i, e.target.value)}
+                onKeyDown={(e) => onBoxKeyDown(i, e)}
+                onPaste={onBoxPaste}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            ))}
+          </div>
         </div>
-        <button type="submit" className="btn btn-primary" disabled={pending || code.length !== 6}>
+        <button type="submit" className="btn btn-primary" disabled={pending || token.length !== 6}>
           {pending ? "Signing in…" : "Sign in"}
         </button>
         <p className="hint">
@@ -159,9 +254,10 @@ export function EmailCodeSignIn({
             className="linkish"
             onClick={() => {
               setStep("email");
-              setCode("");
+              setDigits([...EMPTY]);
               setError(null);
               setWait(0);
+              submitting.current = false;
             }}
           >
             Use a different email

@@ -4,6 +4,13 @@ import { inviteFromNext, normalizeEmail } from "@/lib/signin-code";
 import { isStartPath, selfServeSignupEnabled } from "@/lib/self-serve";
 import { safeNextPath } from "@/lib/safe-next";
 
+/**
+ * Shown when Auth refuses a first-time Google sign-in because public sign-up is off.
+ * Legal's wording. Same text for everyone; does not say whether an account exists.
+ */
+export const GOOGLE_FIRST_TIME_MESSAGE =
+  "First time signing in? Use the emailed code first, with the email address your invitation was sent to. After that you can also sign in with Google. No invitation? Ask your school's volunteer coordinator for one.";
+
 /** Shown after an uninvited first-time Google sign-in is refused. Does not say whether an account exists. */
 export const SIGNIN_REFUSED_MESSAGE =
   "Couldn't complete sign-in. If you have an invite, open the invite link on this device and try again.";
@@ -112,6 +119,29 @@ export async function clearInviteRefusalForEmail(email: string): Promise<boolean
   }
   if (!data || typeof data !== "string") return true; // nobody flagged for this address
   return clearInviteRefusal(data);
+}
+
+/**
+ * Public sign-up is off, so Auth will not email a code to an UNCONFIRMED Auth user (one left over
+ * from a direct Auth API call while sign-up was on). Call this only after the invite check passed:
+ * it confirms that leftover with the admin API so Auth will send the code. The person still has to
+ * type the code mailed to this address. Returns true when a leftover was confirmed.
+ */
+export async function confirmUnconfirmedLeftoverForEmail(email: string): Promise<boolean> {
+  const admin = createAdminClient();
+  if (!admin) return false;
+  const { data, error } = await admin.rpc("unconfirmed_user_id", { p_email: normalizeEmail(email) });
+  if (error) {
+    console.error("confirmUnconfirmedLeftover: lookup failed", error.code ?? error.message);
+    return false;
+  }
+  if (!data || typeof data !== "string") return false;
+  const res = await admin.auth.admin.updateUserById(data, { email_confirm: true });
+  if (res.error) {
+    console.error("confirmUnconfirmedLeftover: update failed", res.error.status ?? res.error.message);
+    return false;
+  }
+  return true;
 }
 
 /**

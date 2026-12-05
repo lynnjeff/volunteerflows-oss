@@ -60,3 +60,11 @@ export function isSignupNotAllowed(message: string, status?: number, code?: stri
     (status === 422 && m.includes("not allowed"))
   );
 }
+
+/** First letter, then ****, then @domain. Example: j****@example.com. */
+export function maskEmail(raw: string | null | undefined): string {
+  const email = (raw ?? "").trim();
+  const at = email.indexOf("@");
+  if (at <= 0 || at === email.length - 1) return email;
+  return `${email[0]}****${email.slice(at)}`;
+}

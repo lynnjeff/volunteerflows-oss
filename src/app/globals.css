@@ -378,7 +378,20 @@ label.check { display: inline-flex; gap: 6px; align-items: center; }
 .login-invite { margin-top: var(--s-2); }
 
 .email-code .btn { width: 100%; margin-top: var(--s-2); }
-.otp-el { letter-spacing: 0.28em; text-align: center; font-size: 22px; font-weight: 650; }
+.otp-legend { display: block; margin-bottom: 6px; }
+.otp-boxes { display: flex; gap: 8px; }
+.otp-box {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  max-width: 52px;
+  padding: 0;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
 .signin-or {
   margin: var(--s-5) 0;
   text-align: center;

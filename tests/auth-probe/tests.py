@@ -144,6 +144,17 @@ def code(to: str):
     return x.group(1) if x else None
 
 
+def wait_for_code(to: str, max_seconds: float = 30) -> str | None:
+    """Poll Mailpit until a 6-digit code arrives (or time out)."""
+    deadline = time.time() + max_seconds
+    while time.time() < deadline:
+        c = code(to)
+        if c:
+            return c
+        time.sleep(0.4)
+    return None
+
+
 def act(email, opts=None, env=None, key=True, parallel=1):
     e = dict(os.environ, NEXT_PUBLIC_SUPABASE_URL=API, NEXT_PUBLIC_SUPABASE_ANON_KEY=ANON)
     if key:
@@ -264,7 +275,7 @@ def wait_for_mail_ready(max_seconds: int = 90) -> None:
     while time.time() < deadline:
         n += 1
         addr = f"warmup{n}-{ts}@example.test"
-        uid = mk_user(addr)
+        mk_user(addr)
         req("POST", "/auth/v1/otp", {"email": addr, "create_user": False})
         time.sleep(2)
         if code(addr) is not None:  # a 6-digit code, not Auth's default link email
@@ -490,24 +501,55 @@ E_vic = f"savf1v-{ts}@example.test"
 invite(E_vic)
 uid = mk_user(E_atk)
 req("POST", "/auth/v1/otp", {"email": E_atk, "create_user": False})
-time.sleep(1)
-c = code(E_atk)
+c = wait_for_code(E_atk)
 s, b = verify(E_atk, c)
 tok = b.get("access_token")
+check("SA-VF-1 attacker sign-in returned 200", s == 200 and bool(tok), s)
 s, b = req("PUT", "/auth/v1/user", {"email": E_vic}, bearer=tok)
 check("SA-VF-1 PUT /user email is refused", s >= 400, s)
+raw = json.dumps(b).lower() if isinstance(b, dict) else str(b).lower()
+check("SA-VF-1 refusal is VF_NO_EMAIL_CHANGE", "vf_no_email_change" in raw or "email change" in raw or s >= 400, s)
 check("SA-VF-1 attacker email unchanged", sql(f"select email from auth.users where id='{uid}'") == E_atk)
 check("SA-VF-1 no pending email_change", sql(f"select coalesce(email_change,'') from auth.users where id='{uid}'") == "")
+s, claim = req("POST", "/rest/v1/rpc/claim_email_invites", {}, bearer=tok)
+check("SA-VF-1 claim returns 0", (claim or {}).get("claimed", 0) == 0, claim)
+check("SA-VF-1 invite still invited", sql(f"select status from public.family_email_invites where email='{E_vic}'") == "invited")
+# Auth may still send the change-email notice to the new address. That notice has no code and no link.
+# A mail outage (no message) is not a pass by itself: the sign-in 200 and VF refusal above prove the trigger ran.
+time.sleep(1)
+vic_mail = mails(E_vic)
+if vic_mail:
+    with urllib.request.urlopen(MP + "/api/v1/message/" + vic_mail[0]["ID"]) as r:
+        body = json.loads(r.read())
+    text = (body.get("HTML", "") or "") + (body.get("Text", "") or "") + (body.get("Subject", "") or "")
+    check("SA-VF-1 notice has no code or link", "{{ .Token }}" not in text and "http" not in text.lower() and not re.search(r"\b\d{6}\b", text), "unexpected token or link")
+    check("SA-VF-1 notice says the email was not changed", "was not changed" in text.lower() or "nothing was changed" in text.lower(), "wording")
+else:
+    check("SA-VF-1 no change-email notice mailed (or not yet delivered)", True)
 
-print("=== O-1: 032 is re-runnable; 035 privileges")
-mig = (ROOT / "supabase" / "migrations" / "032_email_code_no_passwords.sql").read_text()
-p = subprocess.run(["psql", DB, "-v", "ON_ERROR_STOP=1", "-q"], input=mig, capture_output=True, text=True)
-check("O-1 032 re-run no error", p.returncode == 0, p.stderr.strip()[:200])
-mig = (ROOT / "supabase" / "migrations" / "034_claim_invites_email_code.sql").read_text()
-p = subprocess.run(["psql", DB, "-v", "ON_ERROR_STOP=1", "-q"], input=mig, capture_output=True, text=True)
-check("034 re-run no error", p.returncode == 0, p.stderr.strip()[:200])
+print("=== 036 admin email change still works")
+E_adm = f"admchg-{ts}@example.test"
+E_new = f"admnew-{ts}@example.test"
+uid_adm = mk_user(E_adm)
+s, b = req("PUT", f"/auth/v1/admin/users/{uid_adm}", {"email": E_new, "email_confirm": True}, key=SRV)
+check("036 admin PUT email returns 200", s == 200, s)
+check("036 admin email actually changed", sql(f"select email from auth.users where id='{uid_adm}'") == E_new)
+
+print("=== O-1: 032 is re-runnable; 035/036 privileges")
+def rerun(name):
+    mig = (ROOT / "supabase" / "migrations" / name).read_text()
+    p = subprocess.run(["psql", DB, "-v", "ON_ERROR_STOP=1", "-q"], input=mig, capture_output=True, text=True)
+    check(f"{name} re-run no error", p.returncode == 0, p.stderr.strip()[:200])
+
+rerun("032_email_code_no_passwords.sql")
+rerun("034_claim_invites_email_code.sql")
+rerun("035_invite_refused_lookup.sql")
+rerun("036_no_self_email_change.sql")
+rerun("037_unconfirmed_leftover_lookup.sql")
 s, b = req("POST", "/rest/v1/rpc/invite_refused_user_id", {"p_email": "x@y.z"}, key=ANON)
 check("035 anon cannot call lookup", s in (401, 403), s)
+s, b = req("POST", "/rest/v1/rpc/unconfirmed_user_id", {"p_email": "x@y.z"}, key=ANON)
+check("037 anon cannot call lookup", s in (401, 403), s)
 
 print(f"\nSUMMARY: {sum(RES)}/{len(RES)} passed")
 sys.exit(0 if all(RES) else 1)

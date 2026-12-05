@@ -203,10 +203,13 @@
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
-    // Keep this true so a first-time email-code or Google sign-in can create the Auth user
-    // (the app still requires an invite before anyone can see school data). This is not
-    // email/password sign-up: passwords cannot be stored or used (see migration 032 and the hook below).
-    "enable_signup": true,
+    // Keep this false. Invited first-time email-code users are created by the app's server with the
+    // service role after the invite check (admin creates are not affected by this switch). With it
+    // true, anyone can call Auth's /signup, /otp or /magiclink directly, or finish a Google sign-in
+    // outside /auth/callback, and get an Auth account (and a code email to any address) without an
+    // invite. With it false, a first-time Google sign-in is refused by Auth: people sign in once with
+    // the emailed code, and after that Google links to the same account automatically.
+    "enable_signup": false,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
@@ -291,8 +294,10 @@
       //   "sender_name": "Admin"
       // },
 
-      // Code-only templates: {{ .Token }} and no sign-in link (email scanners can open links).
-      // confirmation is sent to a new or unconfirmed address; magic_link to a confirmed one.
+      // confirmation, magic_link and recovery are code-only: {{ .Token }} and no sign-in link
+      // (email scanners can open links). confirmation is sent to a new or unconfirmed address;
+      // magic_link to a confirmed one. email_change is a notice only (no code, no link): the app
+      // does not allow self-service email changes (migration 036).
       "template": {
         "confirmation": {
           "subject": "Your VolunteerFlows sign-in code",
@@ -307,7 +312,7 @@
           "content_path": "./supabase/templates/recovery.html"
         },
         "email_change": {
-          "subject": "Your VolunteerFlows code",
+          "subject": "Your VolunteerFlows email was not changed",
           "content_path": "./supabase/templates/email_change.html"
         }
       },

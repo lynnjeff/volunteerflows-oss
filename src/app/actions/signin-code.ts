@@ -2,7 +2,11 @@
 
 import { createClient as createAnonJs } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clearInviteRefusalForEmail, firstTimeSignInAllowed } from "@/lib/invite-gate";
+import {
+  clearInviteRefusalForEmail,
+  confirmUnconfirmedLeftoverForEmail,
+  firstTimeSignInAllowed,
+} from "@/lib/invite-gate";
 import { EMAIL_RE, isAlreadyExists, isRateLimit, isSignupNotAllowed, normalizeEmail } from "@/lib/signin-code";
 
 export type RequestSignInCodeResult = { ok: true } | { ok: false; error: "rate" | "send" };
@@ -90,7 +94,15 @@ export async function requestSignInCodeAction(
     return { ok: false, error: "send" };
   }
 
-  const second = await sendCode(email);
+  let second = await sendCode(email);
+  if (
+    second.error &&
+    isSignupNotAllowed(second.error.message, second.error.status, (second.error as { code?: string }).code) &&
+    (await confirmUnconfirmedLeftoverForEmail(email))
+  ) {
+    // An unconfirmed leftover from when public sign-up was on; it is confirmed now (invite already checked).
+    second = await sendCode(email);
+  }
   if (!second.error) return { ok: true };
   if (isRateLimit(second.error.message, second.error.status)) return { ok: false, error: "rate" };
   console.error("requestSignInCodeAction: second code request failed", second.error.status ?? second.error.message);

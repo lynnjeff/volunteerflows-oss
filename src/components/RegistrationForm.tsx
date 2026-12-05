@@ -5,6 +5,7 @@ import { completeRegistration } from "@/app/actions/register";
 import { CONSENT_ACCOUNT, consentRegistration } from "@/lib/consent";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { ConsentText } from "@/components/ConsentText";
+import { maskEmail } from "@/lib/signin-code";
 
 type ChildDraft = { first_name: string; grade: string; classroom: string };
 
@@ -63,7 +64,7 @@ export function RegistrationForm({
           <path d="M3.5 6.5l8.5 6 8.5-6" />
         </svg>
         <span>
-          Signed in as <b>{email}</b>
+          Signed in as <b>{maskEmail(email)}</b>
         </span>
       </div>
 
