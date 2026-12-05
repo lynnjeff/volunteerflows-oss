@@ -9,9 +9,11 @@ import { ConsentText } from "@/components/ConsentText";
 export function GoogleSignInButton({
   nextPath = "/dashboard",
   label = "Continue with Google",
+  showConsent = true,
 }: {
   nextPath?: string;
   label?: string;
+  showConsent?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -41,15 +43,17 @@ export function GoogleSignInButton({
     <div>
       <button
         type="button"
-        className="btn btn-primary"
+        className={showConsent ? "btn btn-primary" : "btn btn-secondary"}
         onClick={signIn}
         disabled={pending}
       >
         {pending ? "Opening Google…" : label}
       </button>
-      <p className="legal-line">
-        <ConsentText parts={CONSENT_CONTINUE} />
-      </p>
+      {showConsent ? (
+        <p className="legal-line">
+          <ConsentText parts={CONSENT_CONTINUE} />
+        </p>
+      ) : null}
       {error ? (
         <p className="form-error" role="alert">
           {error}

@@ -23,7 +23,7 @@ export type ConsentPart = { t: string; b?: boolean; link?: LegalKey };
 const terms: ConsentPart = { t: "Terms of Use", link: "terms" };
 const privacy: ConsentPart = { t: "Privacy Policy", link: "privacy" };
 
-/** Under the Google sign-in button. */
+/** Under the sign-in controls. */
 export const CONSENT_CONTINUE: ConsentPart[] = [
   { t: "By continuing, you agree to the " }, terms, { t: " and " }, privacy,
   { t: ". VolunteerFlows is for adults 18 and older." },

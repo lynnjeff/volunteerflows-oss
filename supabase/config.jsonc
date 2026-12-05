@@ -203,16 +203,16 @@
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
-    // Keep this true so a first-time Google sign-in can create the Auth user (the app still
-    // requires an invite before anyone can see school data). Do not use this as email/password sign-up;
-    // the Email provider is disabled below.
+    // Keep this true so a first-time email-code or Google sign-in can create the Auth user
+    // (the app still requires an invite before anyone can see school data). This is not
+    // email/password sign-up: passwords cannot be stored or used (see migration 032 and the hook below).
     "enable_signup": true,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-    // Email/password sign-up is off; 12 is a sensible floor if someone later re-enables the Email provider.
+    // Passwords are not used; 12 is a floor in case someone later tries to re-enable them.
     "minimum_password_length": 12,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
@@ -242,7 +242,7 @@
       // Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
       "sign_in_sign_ups": 30,
       // Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-      "token_verifications": 30,
+      "token_verifications": 10,
       // Number of Web3 logins that can be made in a 5 minute interval per IP address.
       "web3": 30
     },
@@ -255,16 +255,16 @@
     // },
 
     "email": {
-      // Allow/disallow the email provider. When false, users can't sign up or sign in with email.
-      // VolunteerFlows is Google-only. Leave this false in local and hosted Auth. Do not re-enable
-      // email/password sign-up. If you temporarily enable it for a local experiment, keep
-      // enable_confirmations true (see below) and never copy that change into a hosted project.
-      "enabled": false,
+      // Email provider ON for 6-digit sign-in codes (signInWithOtp / verifyOtp). Passwords still cannot
+      // be stored or used (migration 032 and the hook below). Keep this true in local and hosted Auth.
+      "enabled": true,
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
       "double_confirm_changes": true,
       // If enabled, users need to confirm their email address before signing in.
-      // Kept on so a future re-enable of the Email provider cannot auto-confirm addresses.
+      // Must stay true. A first-time code uses the confirmation template (see below); both templates
+      // show {{ .Token }} only, with no sign-in link. Leaving this off would auto-confirm a password
+      // sign-up if the hook were ever disabled.
       "enable_confirmations": true,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
       "secure_password_change": true,
@@ -272,11 +272,11 @@
       // they signed in with a one-time password, magic link, or recovery link.
       // "require_current_password": true,
       // Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-      "max_frequency": "1s",
+      "max_frequency": "60s",
       // Number of characters used in the email OTP.
       "otp_length": 6,
-      // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // Number of seconds before the email OTP expires. 10 minutes for a 6-digit code.
+      "otp_expiry": 600,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -289,13 +289,26 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Code-only templates: {{ .Token }} and no sign-in link (email scanners can open links).
+      // confirmation is sent to a new or unconfirmed address; magic_link to a confirmed one.
+      "template": {
+        "confirmation": {
+          "subject": "Your VolunteerFlows sign-in code",
+          "content_path": "./supabase/templates/confirmation.html"
+        },
+        "magic_link": {
+          "subject": "Your VolunteerFlows sign-in code",
+          "content_path": "./supabase/templates/magic_link.html"
+        },
+        "recovery": {
+          "subject": "Your VolunteerFlows code",
+          "content_path": "./supabase/templates/recovery.html"
+        },
+        "email_change": {
+          "subject": "Your VolunteerFlows code",
+          "content_path": "./supabase/templates/email_change.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
@@ -305,6 +318,17 @@
       //     "content_path": "./supabase/templates/password_changed_notification.html"
       //   }
       // },
+    },
+
+    // Passwords never sign anyone in. GoTrue calls this hook before issuing any access token.
+    // It refuses password sign-in and a refresh of an old password session. Email-code and Google
+    // are untouched. A missing hook fails closed (all sign-ins stop). Hosted Auth must enable the
+    // same Custom Access Token hook after migration 032 is applied. See README deploy notes.
+    "hook": {
+      "custom_access_token": {
+        "enabled": true,
+        "uri": "pg-functions://postgres/vf_auth_hooks/custom_access_token"
+      }
     },
 
     "sms": {
@@ -386,8 +410,8 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
-      // VolunteerFlows signs in with Google only. Put your OAuth client id here (or use env(...)) and keep the secret in
-      // GOOGLE_CLIENT_SECRET in your shell. Never commit the secret.
+      // Optional secondary sign-in. Put your OAuth client id here (or use env(...)) and keep the secret in
+      // GOOGLE_CLIENT_SECRET in your shell. Never commit the secret. Leave enabled false if you do not want Google.
       "google": {
         "enabled": true,
         "client_id": "env(GOOGLE_CLIENT_ID)",

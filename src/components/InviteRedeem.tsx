@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { redeemInviteAction } from "@/app/actions/invite";
-import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { SignInPanel } from "@/components/SignInPanel";
 
 export function InviteRedeem({
   token,
@@ -63,9 +63,10 @@ export function InviteRedeem({
           ) : null}
         </>
       ) : (
-        <GoogleSignInButton
+        <SignInPanel
           nextPath={`/invite/${token}`}
-          label="Sign in with Google to join"
+          sendLabel="Send code to join"
+          googleLabel="Continue with Google to join"
         />
       )}
     </div>

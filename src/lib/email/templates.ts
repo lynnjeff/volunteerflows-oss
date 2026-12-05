@@ -63,11 +63,11 @@ export function inviteEmail(d: InviteDue, origin: string): Message {
   const subject = `You're invited to join ${plain(d.school)} on VolunteerFlows`;
   const href = `${origin}/login`;
   const inner = `<p style="margin:0 0 12px">Hi ${esc(d.first_name)},</p><p style="margin:0 0 10px">${esc(d.school)} added the ${esc(famLabel(d.family))} to VolunteerFlows, where you sign up for volunteer shifts and track your family's hours.</p>
-<p style="margin:0">To join, sign in with Google using this email address (${esc(d.recipient)}).</p>`;
+<p style="margin:0">To join, sign in with this email address (${esc(d.recipient)}). We will email you a 6-digit code. You can also continue with Google, using the same address.</p>`;
   return {
     to: d.recipient, fromName: `${d.school} via VolunteerFlows`, subject,
     html: shell(d.school, inner, { label: `Join ${d.school}`, href }, `You get this because ${d.school} invited this email address.`),
-    text: `Hi ${plain(d.first_name)},\n\n${plain(d.school)} added the ${plain(famLabel(d.family))} to VolunteerFlows.\nTo join, sign in with Google using this email address (${d.recipient}).\n\nJoin: ${href}\n\n${plain(d.school)} via VolunteerFlows\n${COMPANY_ADDRESS}`,
+    text: `Hi ${plain(d.first_name)},\n\n${plain(d.school)} added the ${plain(famLabel(d.family))} to VolunteerFlows.\nTo join, sign in with this email address (${d.recipient}). We will email you a 6-digit code. You can also continue with Google, using the same address.\n\nJoin: ${href}\n\n${plain(d.school)} via VolunteerFlows\n${COMPANY_ADDRESS}`,
   };
 }
 

@@ -61,7 +61,8 @@ See section 10 for the rules that apply to children's information.
 ## 3. What information the app handles
 
 **Sign-in (adults)**
-- Your name and email address from your Google account when you choose "Continue with Google." Google and our sign-in provider may also keep basic profile details, such as a profile-picture link, with your account. We never see your Google password. Google is the only sign-in method the app offers.
+- Your email address, which you type on the sign-in screen so we can email you a 6-digit sign-in code. We do not use or store account passwords.
+- If you choose "Continue with Google," your name and email address from your Google account. Google and our sign-in provider may also keep basic profile details, such as a profile-picture link, with your account. We never see your Google password.
 
 **Your profile**
 - Your full name as you enter it, an optional phone number, your role (parent or administrator), the school you belong to, and when you joined.
@@ -130,7 +131,7 @@ These companies and tools process information for us only to provide their servi
 | **Supabase** (say where your database is hosted, for example in the United States) | Database and sign-in | All information in section 3 |
 | **Vercel** | Hosting the website and app | Web traffic, request logs, and the app code that processes your information |
 | **Resend** | Delivering email | Recipient email address, first name, and email content (school name, shift details, hours status, family name in hours reminders). Resend keeps its own copy of sent email for a limited time. |
-| **Google** | "Continue with Google" sign-in | Your Google sign-in; Google tells us your name and email. Google's own privacy policy applies to your Google account. |
+| **Google** | Optional "Continue with Google" sign-in | If you choose it, Google tells us your name and email. Google's own privacy policy applies to your Google account. |
 
 When you tap a button to add a shift to Google Calendar or Outlook, you go to that company's site or app, and we send it only the shift details in that link. A calendar subscription link you give to a calendar app lets that app fetch your family's shifts.
 
@@ -188,7 +189,7 @@ We keep a school's information while the school uses VolunteerFlows, so it can f
 
 ## 12. Security
 
-We use reasonable measures to protect information, including: encrypted connections (HTTPS); Google-only sign-in (we do not store passwords); database rules that limit each person to their own school's information and each parent to their own family; one-time-use invitation links stored only as a one-way hash; a hard-to-guess private calendar link; admin-only reports; and limits on automated abuse. No system is perfectly secure and we cannot promise absolute security.
+We use reasonable measures to protect information, including: encrypted connections (HTTPS); email-code sign-in or optional Google sign-in (we do not store passwords); database rules that limit each person to their own school's information and each parent to their own family; one-time-use invitation links stored only as a one-way hash; a hard-to-guess private calendar link; admin-only reports; and limits on automated abuse. No system is perfectly secure and we cannot promise absolute security.
 
 **If there is a breach.** If we confirm that information we hold for a school was accessed without authorization, we will tell the affected school within 72 hours of confirming it, and help it notify families where required. We will notify affected people as the law that applies to us requires.
 
@@ -226,7 +227,7 @@ VolunteerFlows helps a school or similar group (an "Organization," for example a
 - If you use the Service for an Organization (for example as an administrator), you promise that you are allowed to act for it.
 
 ## 3. Your account
-- You sign in with a Google account. Keep it secure. You are responsible for activity under your account.
+- You sign in with an emailed 6-digit code, or optionally with a Google account. Keep your email and, if you use it, your Google account secure. You are responsible for activity under your account.
 - Give accurate information.
 - Invitation links, family codes and calendar links give access. Do not share them with people who should not have it. You can reset your family code and calendar link in the app.
 - Tell us right away at {{CONTACT_EMAIL}} if you think someone else has used your account or a link.
@@ -269,7 +270,7 @@ The Service is provided **"as is" and "as available,"** without warranties of an
 To the fullest extent the law allows, We and our owners, employees and providers are **not liable** for indirect, incidental, special, consequential or punitive damages, or for lost data, lost profits, or missed shifts or hours, arising from the Service. Our total liability for any claim relating to the Service is limited to **the greater of (a) the fees you paid us for the Service in the 12 months before the claim or (b) US $100. If you have paid us nothing, the limit is US $100.** Some places do not allow these limits, so they may not fully apply to you. Nothing here limits liability that cannot be limited by law.
 
 ## 10. Third-party services
-The Service relies on providers such as Google (sign-in), Supabase, Vercel and Resend, only to operate and support the Service (see the Privacy Policy). They have their own terms, and we are not responsible for their outages or actions. Links to Google Calendar, Outlook and other sites are for convenience.
+The Service relies on providers such as Supabase (database and sign-in), Vercel, Resend, and optionally Google (sign-in), only to operate and support the Service (see the Privacy Policy). They have their own terms, and we are not responsible for their outages or actions. Links to Google Calendar, Outlook and other sites are for convenience.
 
 ## 11. Ending your use
 - You may stop using the Service at any time and can ask us to delete your account (see the Privacy Policy; deletion is by email to {{CONTACT_EMAIL}}).

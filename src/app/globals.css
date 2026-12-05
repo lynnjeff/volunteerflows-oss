@@ -376,6 +376,20 @@ label.check { display: inline-flex; gap: 6px; align-items: center; }
 .sort-h { color: inherit; text-decoration: none; white-space: nowrap; }
 .sort-h:hover, .sort-h.on { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .login-invite { margin-top: var(--s-2); }
+
+.email-code .btn { width: 100%; margin-top: var(--s-2); }
+.otp-el { letter-spacing: 0.28em; text-align: center; font-size: 22px; font-weight: 650; }
+.signin-or {
+  margin: var(--s-5) 0;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: var(--fs-caption);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.signin-panel .btn { width: 100%; }
+.signin-panel .legal-line { margin-top: var(--s-4); }
+
 .install-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .install-sec-h h2 { margin: 0; }
 /* Toasts never block what's under them except the toast itself; with a sheet or dialog open they move to the top. */

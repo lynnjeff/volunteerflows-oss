@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { joinFamilyAction } from "@/app/actions/family";
-import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { SignInPanel } from "@/components/SignInPanel";
 import { CONSENT_JOIN, CONSENT_VERSION, consentJoin } from "@/lib/consent";
 import { ConsentCheckbox } from "@/components/ConsentCheckbox";
 import { ConsentText } from "@/components/ConsentText";
@@ -24,13 +24,13 @@ export function FamilyJoin({ code, familyName, orgName, signedIn, email, isMembe
       <h1 className="reg-h">Join your family</h1>
       <p className="reg-sub">
         {!signedIn
-          ? "Sign in with Google to join your family's volunteer account. Your hours will count toward one shared goal."
+          ? "Sign in with your email (we'll send a 6-digit code) to join your family's volunteer account. Your hours will count toward one shared goal."
           : familyName
             ? `Join the ${familyName}${orgName ? ` at ${orgName}` : ""}. You'll share children and one hours goal.`
             : "This family link is invalid or was replaced."}
       </p>
       {!signedIn ? (
-        <GoogleSignInButton nextPath={`/invite/family/${code}`} label="Sign in with Google to join" />
+        <SignInPanel nextPath={`/invite/family/${code}`} sendLabel="Send code to join" googleLabel="Continue with Google to join" />
       ) : !familyName ? (
         <p className="form-error" role="alert">Ask a family member for a fresh link (Profile → Family).</p>
       ) : isMember ? (

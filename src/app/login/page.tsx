@@ -1,4 +1,4 @@
-import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { SignInPanel } from "@/components/SignInPanel";
 import { LegalFooter } from "@/components/LegalFooter";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { safeNextPath } from "@/lib/safe-next";
@@ -21,7 +21,7 @@ export default async function LoginPage({
       <main id="main" className="content login-pad" tabIndex={-1}>
         <h1 className="reg-h">Sign in</h1>
         <p className="reg-sub">
-          Google only. No passwords.
+          We&apos;ll email you a 6-digit code. No passwords. Google is optional.
         </p>
         <p className="reg-sub login-invite">VolunteerFlows is invite-only. Ask your school’s volunteer coordinator for an invite link, then open it on this device.</p>
         {needInvite ? (
@@ -35,7 +35,7 @@ export default async function LoginPage({
             {params.error}
           </p>
         ) : null}
-        <GoogleSignInButton nextPath={nextPath} />
+        <SignInPanel nextPath={nextPath} />
         <InstallPrompt variant="inline" />
         <LegalFooter />
       </main>

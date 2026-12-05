@@ -2,7 +2,7 @@
 
 Free, source-available volunteer sign-up and hour tracking for schools and similar groups (parent associations, clubs, leagues). It is a mobile-first web app (a PWA) that parents can add to their home screen.
 
-- Parents sign in with Google, join their family, and sign up for shifts.
+- Parents sign in with an emailed 6-digit code (Google is optional), join their family, and sign up for shifts.
 - Administrators create events and shifts, take attendance, adjust hours, import families from a CSV, and export reports to Excel.
 - Each family sees progress toward the school's volunteer-hour goal. Hours short of the goal can carry over to next year.
 - Optional email shift reminders, hours reminders, invitations and "add to calendar" (ICS) links.
@@ -15,7 +15,7 @@ VolunteerFlows is for adults. Children never have accounts. A family may record 
 ## Stack
 
 - [Next.js](https://nextjs.org) 15 (App Router) and React 19, TypeScript
-- [Supabase](https://supabase.com): Postgres, Auth (Google only), row level security, security-definer functions. The schema lives in `supabase/migrations/`
+- [Supabase](https://supabase.com): Postgres, Auth (email 6-digit code, optional Google), row level security, security-definer functions. The schema lives in `supabase/migrations/`
 - Hosting: built for [Vercel](https://vercel.com), including one daily cron job (`vercel.json`). Anything that runs Next.js can host it
 - Email (optional): [Resend](https://resend.com)
 
@@ -27,14 +27,16 @@ You need Node.js 20 or newer, Docker, and the [Supabase CLI](https://supabase.co
 git clone <this repo> volunteerflows && cd volunteerflows
 npm ci
 
-# 1. Google sign-in for local use. Create an OAuth client in Google Cloud Console (type: Web application) with the
-#    authorized redirect URI  http://127.0.0.1:54321/auth/v1/callback  and export its id and secret in your shell.
-export GOOGLE_CLIENT_ID=...
-export GOOGLE_CLIENT_SECRET=...
-
-# 2. Start the local Supabase stack (applies every migration in supabase/migrations on first start)
+# 1. Start the local Supabase stack (applies every migration in supabase/migrations on first start)
 supabase start
 #    It prints the API URL and an anon key. To rebuild the database from scratch later: supabase db reset
+#    Sign-in codes arrive in Inbucket (the URL supabase start prints, often http://127.0.0.1:54324).
+
+# 2. Optional: Google as a second sign-in method. Create an OAuth client in Google Cloud Console
+#    (type: Web application) with the authorized redirect URI
+#    http://127.0.0.1:54321/auth/v1/callback  and export its id and secret in your shell.
+# export GOOGLE_CLIENT_ID=...
+# export GOOGLE_CLIENT_SECRET=...
 
 # 3. Configure the app
 cp .env.example .env.local
@@ -53,7 +55,7 @@ A fresh database has no schools, and school creation is locked on purpose (migra
    REVOKE ALL ON FUNCTION public.create_org(text, text, numeric) FROM PUBLIC, anon;
    GRANT EXECUTE ON FUNCTION public.create_org(text, text, numeric) TO authenticated;
    ```
-3. Sign in with Google and go to `/start` to create a school. You become its administrator.
+3. Sign in with the emailed 6-digit code (read it in Inbucket) or with Google, then go to `/start` to create a school. You become its administrator.
 4. Turn it off again: set `SELF_SERVE_SIGNUP_ENABLED` back to empty and run `REVOKE ALL ON FUNCTION public.create_org(text, text, numeric) FROM PUBLIC, anon, authenticated; GRANT EXECUTE ON FUNCTION public.create_org(text, text, numeric) TO service_role;`
 
 After that, administrators invite parents with invite links, and families join each other with family codes.
@@ -79,7 +81,13 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
 ## Deploy notes
 
 1. Create a Supabase project. Apply the migrations, for example with `supabase link --project-ref <ref>` then `supabase db push`.
-2. In Supabase, Authentication, Providers: disable Email; leave only Google. Enable Google and add your OAuth client id and secret. Add `https://<your-domain>/auth/callback` to the allowed redirect URLs, and set the Site URL to your domain.
+2. Sign-in is an emailed 6-digit code, not a password, and not a magic link. In Supabase, Authentication:
+   - Providers: enable **Email**. Do not turn on password sign-up or password sign-in. There is no password UI in this app, and migration `032` plus a hook refuse stored passwords and password tokens.
+   - Confirm email: **on**. OTP length: **6**. OTP expiry: **10 minutes** (600 seconds).
+   - Email templates (Authentication, Email Templates): set **Confirm sign up** and **Magic link** (and, to be safe, **Reset password** and **Change email**) to the files in `supabase/templates/`. Each must include `{{ .Token }}` and must **not** include a sign-in link. Some email scanners open links automatically, which would sign the opener in.
+   - Authentication, Hooks (or Auth Hooks): enable the **Custom Access Token** hook and point it at `pg-functions://postgres/vf_auth_hooks/custom_access_token` (created by migration `032`). If this hook is missing or mis-pointed, sign-in fails closed. Hosted Auth does not pick this up from `config.jsonc` automatically.
+   - Optional: enable **Google** and add your OAuth client id and secret if you want Google as a second sign-in method.
+   - Add `https://<your-domain>/auth/callback` to the allowed redirect URLs, and set the Site URL to your domain. Custom SMTP is required in production so Auth can deliver the codes.
 3. Create a Vercel project from this repo and set the environment variables above (`NEXT_PUBLIC_*` values are baked in at build time).
 4. Email reminders are off for every school until its administrator turns them on. To let the daily job run, store the hash of your `CRON_SECRET` in the database once (run in the SQL editor; avoid putting the secret in shell history):
    ```sql

@@ -1,0 +1,29 @@
+"use client";
+
+import { EmailCodeSignIn } from "@/components/EmailCodeSignIn";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { CONSENT_CONTINUE } from "@/lib/consent";
+import { ConsentText } from "@/components/ConsentText";
+
+export function SignInPanel({
+  nextPath = "/dashboard",
+  sendLabel = "Send code",
+  googleLabel = "Continue with Google",
+}: {
+  nextPath?: string;
+  sendLabel?: string;
+  googleLabel?: string;
+}) {
+  return (
+    <div className="signin-panel">
+      <EmailCodeSignIn nextPath={nextPath} sendLabel={sendLabel} />
+      <p className="signin-or" role="separator">
+        or
+      </p>
+      <GoogleSignInButton nextPath={nextPath} label={googleLabel} showConsent={false} />
+      <p className="legal-line">
+        <ConsentText parts={CONSENT_CONTINUE} />
+      </p>
+    </div>
+  );
+}
