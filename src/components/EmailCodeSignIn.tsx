@@ -42,12 +42,17 @@ export function EmailCodeSignIn({
   const [wait, setWait] = useState(0);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const submitting = useRef(false);
+  const [refocus, setRefocus] = useState(0);
 
   useEffect(() => {
     if (wait <= 0) return;
     const t = window.setTimeout(() => setWait((s) => s - 1), 1000);
     return () => window.clearTimeout(t);
   }, [wait]);
+
+  useEffect(() => {
+    if (refocus > 0 && !pending) focusBox(0);
+  }, [refocus, pending]);
 
   function focusBox(i: number) {
     const el = boxes.current[Math.max(0, Math.min(5, i))];
@@ -128,12 +133,16 @@ export function EmailCodeSignIn({
         );
         submitting.current = false;
         setPending(false);
+        setDigits([...EMPTY]);
+        setRefocus((n) => n + 1);
         return;
       }
     } catch {
       setError("Couldn't check the code. Check your connection and try again.");
       submitting.current = false;
       setPending(false);
+      setDigits([...EMPTY]);
+      setRefocus((n) => n + 1);
       return;
     }
     window.location.assign(completeHref(nextPath));

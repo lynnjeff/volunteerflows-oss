@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { redeemInviteAction } from "@/app/actions/invite";
 import { SignInPanel } from "@/components/SignInPanel";
-import { maskEmail } from "@/lib/signin-code";
 
 export function InviteRedeem({
   token,
@@ -46,7 +45,7 @@ export function InviteRedeem({
         <>
           <div className="google-row">
             <span>
-              Signed in as <b>{maskEmail(email)}</b>
+              Signed in as <b>{email}</b>
             </span>
           </div>
           <button

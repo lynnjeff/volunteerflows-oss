@@ -508,24 +508,35 @@ check("SA-VF-1 attacker sign-in returned 200", s == 200 and bool(tok), s)
 s, b = req("PUT", "/auth/v1/user", {"email": E_vic}, bearer=tok)
 check("SA-VF-1 PUT /user email is refused", s >= 400, s)
 raw = json.dumps(b).lower() if isinstance(b, dict) else str(b).lower()
-check("SA-VF-1 refusal is VF_NO_EMAIL_CHANGE", "vf_no_email_change" in raw or "email change" in raw or s >= 400, s)
+check("SA-VF-1 refusal is VF_NO_EMAIL_CHANGE", "vf_no_email_change" in raw or "email change" in raw, s)
 check("SA-VF-1 attacker email unchanged", sql(f"select email from auth.users where id='{uid}'") == E_atk)
 check("SA-VF-1 no pending email_change", sql(f"select coalesce(email_change,'') from auth.users where id='{uid}'") == "")
 s, claim = req("POST", "/rest/v1/rpc/claim_email_invites", {}, bearer=tok)
 check("SA-VF-1 claim returns 0", (claim or {}).get("claimed", 0) == 0, claim)
 check("SA-VF-1 invite still invited", sql(f"select status from public.family_email_invites where email='{E_vic}'") == "invited")
-# Auth may still send the change-email notice to the new address. That notice has no code and no link.
-# A mail outage (no message) is not a pass by itself: the sign-in 200 and VF refusal above prove the trigger ran.
-time.sleep(1)
-vic_mail = mails(E_vic)
-if vic_mail:
-    with urllib.request.urlopen(MP + "/api/v1/message/" + vic_mail[0]["ID"]) as r:
+# Auth may still send the change-email notice to the current and the new address. That notice has no code and no link.
+# A mail outage (no message) is not recorded as a pass: the sign-in 200 and VF refusal above already prove the trigger ran.
+def notice_text(addr):
+    items = mails(addr)
+    if not items:
+        return None
+    with urllib.request.urlopen(MP + "/api/v1/message/" + items[0]["ID"]) as r:
         body = json.loads(r.read())
-    text = (body.get("HTML", "") or "") + (body.get("Text", "") or "") + (body.get("Subject", "") or "")
-    check("SA-VF-1 notice has no code or link", "{{ .Token }}" not in text and "http" not in text.lower() and not re.search(r"\b\d{6}\b", text), "unexpected token or link")
-    check("SA-VF-1 notice says the email was not changed", "was not changed" in text.lower() or "nothing was changed" in text.lower(), "wording")
-else:
-    check("SA-VF-1 no change-email notice mailed (or not yet delivered)", True)
+    return (body.get("HTML", "") or "") + (body.get("Text", "") or "") + (body.get("Subject", "") or "")
+
+deadline = time.time() + 8
+while time.time() < deadline and not (mails(E_vic) or mails(E_atk)):
+    time.sleep(0.3)
+
+def check_notice(addr, label):
+    text = notice_text(addr)
+    if not text:
+        return
+    check(f"SA-VF-1 {label} notice has no code or link", "{{ .Token }}" not in text and "http" not in text.lower() and not re.search(r"\b\d{6}\b", text), "unexpected token or link")
+    check(f"SA-VF-1 {label} notice says the email was not changed", "was not changed" in text.lower() or "nothing was changed" in text.lower(), "wording")
+
+check_notice(E_vic, "new-address")
+check_notice(E_atk, "current-address")
 
 print("=== 036 admin email change still works")
 E_adm = f"admchg-{ts}@example.test"
@@ -550,6 +561,30 @@ s, b = req("POST", "/rest/v1/rpc/invite_refused_user_id", {"p_email": "x@y.z"}, 
 check("035 anon cannot call lookup", s in (401, 403), s)
 s, b = req("POST", "/rest/v1/rpc/unconfirmed_user_id", {"p_email": "x@y.z"}, key=ANON)
 check("037 anon cannot call lookup", s in (401, 403), s)
+
+print("=== signup off: Auth setting, direct routes are refused, leftovers still work")
+s, b = req("GET", "/auth/v1/settings")
+check("signup-off: Auth disable_signup is on", (b or {}).get("disable_signup") is True, b)
+E_dir = f"dir-{ts}@example.test"
+s, b = req("POST", "/auth/v1/signup", {"email": E_dir, "password": "Xx12345678!x"})
+check("signup-off: /signup refused", s == 422 and (b or {}).get("error_code") == "signup_disabled", s)
+s, b = req("POST", "/auth/v1/otp", {"email": E_dir, "create_user": True})
+check("signup-off: /otp create_user refused", s == 422, s)
+s, b = req("POST", "/auth/v1/magiclink", {"email": E_dir})
+check("signup-off: /magiclink refused", s == 422, s)
+check("signup-off: nothing created, no mail", userrow(E_dir) == "" and not mails(E_dir))
+E_left = f"leftover-{ts}@example.test"
+uid_left = mk_user(E_left, confirmed=False)
+s, b = req("POST", "/auth/v1/otp", {"email": E_left, "create_user": False})
+check("037: Auth itself refuses a code to an unconfirmed leftover", s == 422, s)
+r = act(E_left)
+check("037: uninvited leftover stays unconfirmed, no mail", sql(f"select email_confirmed_at is null from auth.users where id='{uid_left}'") == "t" and not mails(E_left), r)
+invite(E_left)
+r = act(E_left)
+c = wait_for_code(E_left)
+check("037: invited leftover is confirmed and gets a code", bool(c) and sql(f"select email_confirmed_at is not null from auth.users where id='{uid_left}'") == "t", r)
+s, b = verify(E_left, c)
+check("037: invited leftover signs in with the code", s == 200, s)
 
 print(f"\nSUMMARY: {sum(RES)}/{len(RES)} passed")
 sys.exit(0 if all(RES) else 1)

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { LegalFooter } from "@/components/LegalFooter";
 import { InviteRedeem } from "@/components/InviteRedeem";
+import { maskEmail } from "@/lib/signin-code";
 import { InstallPrompt } from "@/components/InstallPrompt";
 
 export default async function InvitePage({
@@ -31,7 +32,7 @@ export default async function InvitePage({
           orgName={orgName}
           role={role}
           signedIn={Boolean(user)}
-          email={user?.email}
+          email={maskEmail(user?.email)}
         />
         <InstallPrompt variant="inline" />
         <LegalFooter />

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getMembership, getSessionUser } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 import { RegistrationForm } from "@/components/RegistrationForm";
+import { maskEmail } from "@/lib/signin-code";
 
 export default async function RegisterPage() {
   const { user } = await getSessionUser();
@@ -30,7 +31,7 @@ export default async function RegisterPage() {
       </header>
       <main id="main" className="content" tabIndex={-1}>
         <RegistrationForm
-          email={membership.user.email || user.email || ""}
+          email={maskEmail(membership.user.email || user.email || "")}
           defaultName={defaultName}
           familyKids={familyKids}
           orgName={membership.org?.name ?? ""}

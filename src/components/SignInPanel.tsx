@@ -25,6 +25,9 @@ export function SignInPanel({
         or
       </p>
       <GoogleSignInButton nextPath={nextPath} label={googleLabel} showConsent={false} />
+      {inviteToken || familyCode ? (
+        <p className="hint">First time here? Sign in with the emailed code first. After that, Google works too.</p>
+      ) : null}
       <p className="legal-line">
         <ConsentText parts={CONSENT_CONTINUE} />
       </p>

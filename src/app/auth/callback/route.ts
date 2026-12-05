@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { safeNextPath } from "@/lib/safe-next";
+import { isOwnInvitePath, safeNextPath } from "@/lib/safe-next";
 import { selfServeSignupEnabled } from "@/lib/self-serve";
 import { ORG_COOKIE, ORG_COOKIE_OPTS } from "@/lib/org-cookie";
 import {
@@ -37,6 +37,9 @@ export async function GET(request: Request) {
 
   if (searchParams.get("error_code") === "signup_disabled") {
     // Public sign-up is off: Auth refused a first-time Google account. Same text for everyone.
+    // Someone who came from an invite page goes back to that page, where the code box already carries their invite.
+    // `next` was already limited to our own invite paths (/invite/<code> or /invite/family/<code>).
+    if (isOwnInvitePath(next)) return NextResponse.redirect(`${origin}${next}`);
     return NextResponse.redirect(
       `${origin}/login?error=${encodeURIComponent(GOOGLE_FIRST_TIME_MESSAGE)}`,
     );

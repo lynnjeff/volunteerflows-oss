@@ -14,6 +14,10 @@ function blocked(pathname: string, blockStart: boolean): boolean {
 /** The sign-in return paths our own invite pages hand to Google: exactly /invite/<code> or /invite/family/<code>. */
 const OWN_INVITE = /^\/invite\/(?:family\/)?[A-Za-z0-9_-]{1,128}$/;
 
+export function isOwnInvitePath(path: string): boolean {
+  return OWN_INVITE.test(path);
+}
+
 /**
  * Only allow same-origin relative paths with a single leading "/".
  * Rejects "//host", "/\\host", schemes (javascript:, data:), control chars, encoded variants of those (including double

@@ -61,10 +61,11 @@ export function isSignupNotAllowed(message: string, status?: number, code?: stri
   );
 }
 
-/** First letter, then ****, then @domain. Example: j****@example.com. */
+/** First letter, then ****, then @domain. Example: j****@example.com.
+ *  Local parts of one or two characters are fully hidden (****@domain). */
 export function maskEmail(raw: string | null | undefined): string {
   const email = (raw ?? "").trim();
   const at = email.indexOf("@");
   if (at <= 0 || at === email.length - 1) return email;
-  return `${email[0]}****${email.slice(at)}`;
+  return at <= 2 ? `****${email.slice(at)}` : `${email[0]}****${email.slice(at)}`;
 }
