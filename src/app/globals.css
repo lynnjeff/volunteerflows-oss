@@ -699,6 +699,20 @@ body:has(.sheet.fixed, .sheet[role="dialog"], dialog[open]) .vf-toasts { top: ca
 .legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .legal-sep { margin: 0 .45em; }
 .legal-copy { margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.powered-by {
+  margin: 12px 0 0;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ink-3);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.powered-by a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.legal-links .powered-by { margin-top: 8px; padding: 0; }
+.app-frame > .powered-by,
+.admin-shell > .powered-by { margin: 16px 16px 0; }
 .legal-line { margin: 8px 0 0; text-align: left; font-size: 13px; line-height: 18px; color: var(--ink); }
 .legal-line a, .legal-check-label a, .legal-prose a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; font-weight: 650; }
 .legal-check { position: relative; display: flex; align-items: flex-start; gap: 12px; margin: 16px 0 8px; padding: 14px; border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--surface); cursor: pointer; }

@@ -159,7 +159,7 @@ export default async function ProfilePage({
       </section>
       <InstallPrompt variant="section" />
       <SignOutButton />
-      <LegalFooter />
+      <LegalFooter credit={false} />
     </AppShell>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { PoweredByCredit } from "@/components/PoweredByCredit";
 
 export function AdminShell({
   school,
@@ -35,6 +36,7 @@ export function AdminShell({
         </div>
       </div>
       <main id="main" className="a-wrap" tabIndex={-1}>{children}</main>
+      <PoweredByCredit />
     </div>
   );
 }

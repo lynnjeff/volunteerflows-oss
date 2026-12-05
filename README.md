@@ -170,7 +170,7 @@ VolunteerFlows is **source-available, not open source**. You can read, run, and 
 
 **Paid commercial license required** for anything else. That includes selling it, hosting it as a paid service, bundling it into a product, or a business using it. Commercial licenses are available from Coliena Group LLC.
 
-Required Notice: Copyright (c) 2026 Coliena Group LLC
+The [NOTICE](NOTICE) file is the Required Notice under the license. You must keep that notice in all copies, as the license requires. The `Powered by VolunteerFlows · Noncommercial license` line in the app footer is part of that Required Notice; please keep it.
 
 The software is provided "as is," with no warranty and no promise that it meets any privacy or student-data law. Anyone who deploys it becomes the operator, and is responsible for their own compliance (for example COPPA, FERPA, state student-privacy laws, and CAN-SPAM).
 

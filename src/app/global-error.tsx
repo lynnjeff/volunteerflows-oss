@@ -1,5 +1,7 @@
 "use client";
 
+import { PoweredByCredit } from "@/components/PoweredByCredit";
+
 export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <html lang="en">
@@ -7,6 +9,7 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
         <h1>Something went wrong</h1>
         <p>Please try again.</p>
         <button type="button" onClick={() => reset()}>Try again</button>
+        <PoweredByCredit />
       </body>
     </html>
   );

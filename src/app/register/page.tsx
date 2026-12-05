@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getMembership, getSessionUser } from "@/lib/membership";
 import { createClient } from "@/lib/supabase/server";
 import { RegistrationForm } from "@/components/RegistrationForm";
+import { PoweredByCredit } from "@/components/PoweredByCredit";
 import { maskEmail } from "@/lib/signin-code";
 
 export default async function RegisterPage() {
@@ -37,6 +38,7 @@ export default async function RegisterPage() {
           orgName={membership.org?.name ?? ""}
         />
       </main>
+      <PoweredByCredit />
     </div>
   );
 }

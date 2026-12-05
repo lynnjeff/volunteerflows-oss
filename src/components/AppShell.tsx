@@ -1,4 +1,5 @@
 import { TabBar } from "@/components/TabBar";
+import { PoweredByCredit } from "@/components/PoweredByCredit";
 import { OrgSwitcher } from "@/components/OrgSwitcher";
 import { createClient } from "@/lib/supabase/server";
 import type { Membership } from "@/lib/types";
@@ -43,6 +44,7 @@ export async function AppShell({
         {ini ? <span className="appbar-ini" aria-hidden="true">{ini}</span> : null}
       </header>
       <main id="main" className="content" tabIndex={-1}>{children}</main>
+      <PoweredByCredit />
       {showTabs ? <TabBar isAdmin={isAdmin} /> : null}
     </div>
   );
