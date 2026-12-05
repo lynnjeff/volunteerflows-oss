@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SignInPanel } from "@/components/SignInPanel";
 import { LegalFooter } from "@/components/LegalFooter";
 import { InstallPrompt } from "@/components/InstallPrompt";
@@ -30,9 +31,14 @@ export default async function LoginPage({
         </p>
         {needInvite ? (
           <p className="notice">
-            {selfServeSignupEnabled()
-              ? "You’re signed in, but not on a school yet. Open the invite link from your school’s email or packet, or continue to create a new school."
-              : "You’re signed in, but not on a school yet. Open the invite link from your school’s email or packet."}
+            You’re signed in, but not on a school yet. Open the invite link from your school’s email or packet
+            {selfServeSignupEnabled() ? (
+              <>
+                , or <Link href="/start">create a new school</Link>.
+              </>
+            ) : (
+              "."
+            )}
           </p>
         ) : null}
         {params.error ? (

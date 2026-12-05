@@ -57,7 +57,7 @@ export default async function ProfilePage({
             <input id="phone" name="phone" type="tel" className="input-el" defaultValue={me.phone ?? ""} maxLength={40} autoComplete="tel" />
           </div>
           <div className="field">
-            <label>Email <span className="opt">From Google</span></label>
+            <label>Email <span className="opt">From your sign-in</span></label>
             <div className="profile-ro">{me.email}</div>
           </div>
           <button type="submit" className="btn btn-primary">Save details</button>

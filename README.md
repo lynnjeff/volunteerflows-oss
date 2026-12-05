@@ -70,7 +70,7 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Anon / publishable key. Public by design; row level security protects the data |
-| `SUPABASE_SERVICE_ROLE_KEY` | for invited first-time email-code sign-in | Server only. Never expose it to the browser. The app uses it only to create an Auth user after a school invite, family-join code, or imported email checks out, to delete an uninvited first-time Google sign-in, and to lift a leftover ban if that person later gets an invite. Existing users can get a code without it |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes, for sign-in | Server only. Never expose it to the browser. **Required for invited first-time email-code sign-in, and required whenever Google sign-in is turned on.** The app uses it only to (1) check an invite and create the Auth user for an invited first-time email-code sign-in, (2) delete an uninvited first-time Google sign-in, and (3) lift a leftover ban the app itself set if that person later gets an invite. Without it every first-time Google user is refused and their empty Auth record is left behind un-banned. Existing users can still get a code without it |
 | `NEXT_PUBLIC_SITE_URL` | in production | Your public https address, used in invite and email links |
 | `NEXT_PUBLIC_OPERATOR_NAME`, `_OPERATOR_ADDRESS`, `_CONTACT_EMAIL`, `_GOVERNING_LAW`, `_LEGAL_EFFECTIVE_DATE` | before real use | Who runs this deployment. Shown in the Privacy Policy, Terms, consent text and email footers. Defaults are obvious placeholders |
 | `RESEND_API_KEY` | for email | Resend API key (server only) |
@@ -83,16 +83,26 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
 
 ## Deploy notes
 
-1. Create a Supabase project. Apply the migrations, for example with `supabase link --project-ref <ref>` then `supabase db push`.
-2. Sign-in is an emailed 6-digit code, not a password, and not a magic link. In Supabase, Authentication:
-   - Providers: enable **Email**. Do not turn on password sign-up or password sign-in. There is no password UI in this app, and migration `032` plus a hook refuse stored passwords and password tokens.
-   - Confirm email: **on**. OTP length: **6**. OTP expiry: **10 minutes** (600 seconds).
-   - Email templates (Authentication, Email Templates): set **Confirm sign up** and **Magic link** (and, to be safe, **Reset password** and **Change email**) to the files in `supabase/templates/`. Each must include `{{ .Token }}` and must **not** include a sign-in link. Some email scanners open links automatically, which would sign the opener in.
-   - Authentication, Hooks (or Auth Hooks): enable the **Custom Access Token** hook and point it at `pg-functions://postgres/vf_auth_hooks/custom_access_token` (created by migration `032`). If this hook is missing or mis-pointed, sign-in fails closed. Hosted Auth does not pick this up from `config.jsonc` automatically.
-   - Optional: enable **Google** and add your OAuth client id and secret if you want Google as a second sign-in method.
+1. Create a Supabase project and link it (`supabase link --project-ref <ref>`).
+2. **Order matters.** Do these in this order:
+   1. Apply the migrations: `supabase db push`. This includes `032` (passwords refused), `033` (invite gate), `034` (imported families can claim an invite after an emailed-code sign-in) and `035` (finds a leftover blocked sign-in).
+   2. Only after `032` is applied, enable the Custom Access Token hook (step 3 below). Enabling the hook before `032` makes **every** sign-in fail with a 500.
+   3. Set up Authentication as described below (provider, templates, OTP settings, SMTP, rate limits).
+   4. Set `SUPABASE_SERVICE_ROLE_KEY` and the other environment variables on the host.
+   5. Deploy the app.
+3. In Supabase, Authentication:
+   - Providers: enable **Email**. Do not turn on password sign-up or password sign-in. There is no password UI in this app, and migration `032` plus the hook refuse stored passwords and password tokens.
+   - Leave **Allow new users to sign up** (`enable_signup`) **on**, as shipped. The app gates first-time sign-ins itself (invite, family code, or school creation). Read the sign-in security notes below before changing it.
+   - Confirm email: **on**. OTP length: **6**. OTP expiry: **10 minutes** (600 seconds). Minimum interval between emails to the same address: 60 seconds.
+   - Email templates (Authentication, Email Templates): set **Confirm sign up** and **Magic link** (and, to be safe, **Reset password** and **Change email**) to the files in `supabase/templates/`. Each must include `{{ .Token }}` and must **not** include a sign-in link. Some email scanners open links automatically, which would sign the opener in. Fill in the footer placeholders with your own organization details.
+   - Authentication, Hooks (or Auth Hooks): enable the **Custom Access Token** hook and point it at `pg-functions://postgres/vf_auth_hooks/custom_access_token` (created by migration `032`). If the hook is enabled but the function is missing or mis-pointed, **every sign-in fails (HTTP 500)**. If the hook is not enabled at all, there is no hook layer; the trigger from `032` still keeps passwords from being stored. Hosted Auth does not pick this up from `config.jsonc` automatically.
+   - Google is optional. If you use it, add your OAuth client id and secret and keep `SUPABASE_SERVICE_ROLE_KEY` set. If you do not use Google, set `auth.external.google.enabled` to `false` in `supabase/config.jsonc` (it ships as `true` with empty credentials, so the Google button will show an error until credentials are added).
    - Add `https://<your-domain>/auth/callback` to the allowed redirect URLs, and set the Site URL to your domain.
-   - Set `SUPABASE_SERVICE_ROLE_KEY` on the host (server only). The app uses it only to create an Auth user for an invited first-time email-code sign-in, after checking the invite, to delete an uninvited first-time Google sign-in, and to lift a leftover ban if that person later gets an invite. Do not put it in any `NEXT_PUBLIC_` variable.
-   - Custom SMTP is required in production so Auth can deliver the codes.
+   - **Custom SMTP is required in production** so Auth can deliver the codes. The Privacy Policy template says sign-in codes go out through Resend; that is true only if you set Resend as Supabase's SMTP server. If you use Supabase's own mailer or another provider, edit the Resend row and the sign-in bullets in `src/lib/legal-content.ts`.
+   - **Rate limits (hosted).** Raise the emails-per-hour limit well above Supabase's low default (the local `config.jsonc` value of 2 is only for development) so a school's sign-ins in one morning are not blocked. Set the token verifications limit (`token_verifications`, per 5 minutes per IP) to **30** (Supabase's default); a school on one Wi-Fi network shares it.
+   - **Known limit: shared server IP.** Code requests are made by this app's server, not by each person's browser, so Supabase's per-IP limits for code requests count everyone on the app server's IP together. Leave generous headroom, and watch for people being told to wait. Making the first request from the browser instead would fix that but would let a visitor tell which addresses already have accounts; that trade-off is open.
+   - Don't use the Supabase dashboard's **Invite user** button: it sends Supabase's default link email, which has no code and has no page in this app. Use school invite links, family codes and the import tool instead.
+   - **Leftover blocked sign-ins.** If an uninvited first-time Google sign-in cannot be deleted, the app bans it and sets `app_metadata.vf_invite_refused` to `true`. A later genuine invite lifts the ban automatically. To find them yourself: `select id, email from auth.users where raw_app_meta_data ->> 'vf_invite_refused' = 'true';` and delete them in the dashboard if you want them gone. The app logs a "delete this Auth user by hand" line if even the ban failed.
 3. Create a Vercel project from this repo and set the environment variables above (`NEXT_PUBLIC_*` values are baked in at build time).
 4. Email reminders are off for every school until its administrator turns them on. To let the daily job run, store the hash of your `CRON_SECRET` in the database once (run in the SQL editor; avoid putting the secret in shell history):
    ```sql
@@ -102,6 +112,11 @@ All names are in [`.env.example`](.env.example). Values there are placeholders. 
    ```
    With `CRON_SECRET` set on Vercel, the cron entry in `vercel.json` calls `/api/cron/email` daily with the right header.
 5. Preview deployments should use their own Supabase project, not production data.
+
+## Sign-in security notes
+
+- The app refuses uninvited first-time sign-ins itself: code requests for unknown addresses create nothing, and an uninvited first-time Google sign-in is deleted (never anyone who already has a school profile). **Supabase's own sign-up endpoints are still open** while `enable_signup` is on, so someone calling the Auth API directly can leave an empty Auth user with no school access. Every school read is invite-gated in SQL, so such a user sees no data. Turning `enable_signup` off closes that direct route. In local testing, invited email-code users still worked with it off, but earlier unconfirmed users were silently locked out, and first-time Google sign-ups are probably refused by Auth itself (untested). Test both before you rely on it.
+- A family code, a multi-use school invite link, or `/start` (when school creation is on) lets whoever holds it create or unblock an account for any address. They still cannot sign in without access to that inbox.
 
 ## Before you use it with real families
 

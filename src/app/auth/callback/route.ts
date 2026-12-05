@@ -6,11 +6,7 @@ import { selfServeSignupEnabled } from "@/lib/self-serve";
 import { ORG_COOKIE, ORG_COOKIE_OPTS } from "@/lib/org-cookie";
 import {
   SIGNIN_REFUSED_MESSAGE,
-  clearInviteRefusal,
-  deleteFreshAuthUser,
-  firstTimeSignInAllowed,
-  isFreshlyCreatedAuthUser,
-  wasInviteRefused,
+  gateGoogleSignIn,
 } from "@/lib/invite-gate";
 
 function refusedRedirect(origin: string) {
@@ -62,24 +58,16 @@ export async function GET(request: Request) {
       );
     }
 
-    const refused = wasInviteRefused(user);
-    const fresh = isFreshlyCreatedAuthUser(user);
-    if (refused || fresh) {
-      const allowed = await firstTimeSignInAllowed({ email: user.email, nextPath: next });
-      if (allowed) {
-        // A later genuine invite or /start must lift a leftover ban; do not auto-refuse on the flag alone.
-        if (refused) await clearInviteRefusal(user.id);
-      } else {
-        if (fresh) await deleteFreshAuthUser(user.id);
-        await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
-        const res = refusedRedirect(origin);
-        clearAuthCookies(res, await cookies());
-        return res;
-      }
+    // Brand-new Google users are gated like an emailed code; anyone with a school profile is untouched.
+    if ((await gateGoogleSignIn(user, next)) === "refuse") {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+      const res = refusedRedirect(origin);
+      clearAuthCookies(res, await cookies());
+      return res;
     }
 
     const res = NextResponse.redirect(`${origin}${next}`);
-    // M4: join any family a school imported for this exact, Google-verified email. Never fatal.
+    // M4: join any family a school imported for this exact, verified email (Google, or an emailed code). Never fatal.
     try {
       const { data } = await supabase.rpc("claim_email_invites");
       const c = (data ?? {}) as { claimed?: number; org_id?: string | null };

@@ -91,8 +91,8 @@ export function FamilyImport({ school, emailInvites = false }: { school: string;
               <div className="mh-big">{ready}</div>
               {emailInvites ? <input type="hidden" name="send_emails" value="1" /> : null}
               <div className="mh-note">{emailInvites
-                ? <>families will be invited to join {school}. Each parent gets an invite email and joins by signing in with Google on the email listed.</>
-                : <>families will be invited to join {school}. No emails are sent: each parent joins by signing in with Google on the email listed.</>}</div>
+                ? <>families will be invited to join {school}. Each parent gets an invite email and joins by signing in with the email listed (an emailed code, or Google).</>
+                : <>families will be invited to join {school}. No emails are sent: each parent joins by signing in with the email listed (an emailed code, or Google).</>}</div>
               <p className="mh-note">{bad} {bad === 1 ? "row" : "rows"} skipped.</p>
               <button type="submit" className="mh-bt" disabled={ready === 0}>{emailInvites ? `Send ${ready} ${ready === 1 ? "invite" : "invites"}` : `Add ${ready} ${ready === 1 ? "family" : "families"}`}</button>
             </ActionForm>

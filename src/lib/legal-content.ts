@@ -65,9 +65,9 @@ See section 10 for the rules that apply to children's information.
 ## 3. What information the app handles
 
 **Sign-in (adults)**
-- **Your email address**, and a one-time sign-in code we email to you when you choose to sign in by email. The code expires in 10 minutes and works only once. Our sign-in provider (Supabase) keeps a record of the sign-in, such as the time and the device's IP address, to keep accounts secure.
+- **Your email address**, and a one-time sign-in code we email to you when you choose to sign in by email. The code expires in 10 minutes and works only once. Our sign-in provider (Supabase) keeps a record of the sign-in, such as the time and IP addresses (your device's address when you enter a code, and our server's address when a code is requested), to keep accounts secure.
 - **Or, if you choose "Continue with Google,"** your name and email address from your Google account. Google and our sign-in provider may also keep basic profile details, such as a profile-picture link, with your account. We never see your Google password.
-- If you try "Continue with Google" and you do not have an invitation (and you are not creating a new school when that option is on), we do not create a VolunteerFlows profile for you. We try to delete the sign-in record right away. If we cannot delete it, we block the sign-in and may keep a blocked record (your email, name, and any profile-picture link Google provided) until we can delete it or you ask us to delete it (section 11).
+- If you try "Continue with Google" and you do not have an invitation (and you are not creating a new school when that option is on), we do not create a VolunteerFlows profile for you. We try to delete the sign-in record right away. If we cannot delete it, we try to block the sign-in, and the record (your email, name, and any profile-picture link Google provided) may remain until we delete it or you ask us to delete it (section 11).
 - We do not use passwords. The app offers only these two ways to sign in.
 
 **Your profile**

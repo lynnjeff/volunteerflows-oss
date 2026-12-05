@@ -8,22 +8,31 @@ import { safeNextPath } from "@/lib/safe-next";
 export const SIGNIN_REFUSED_MESSAGE =
   "Couldn't complete sign-in. If you have an invite, open the invite link on this device and try again.";
 
-const FRESH_MS = 2 * 60 * 1000;
-
 /**
- * True when this Auth user looks like it was just created by this sign-in
- * (no older identity). An email identity from a prior invited code sign-in
- * means the user already existed, even if that was moments ago.
+ * True when this Google sign-in created a brand-new, empty Auth user. Decided from the
+ * database, not from a clock: the Auth user has no school profile (app_users row) and
+ * no email identity. Anyone who has a school profile, or who already signed in by email
+ * code, is an existing user and is never treated as new. `hasProfile` comes from
+ * hasSchoolProfile(); null (lookup failed) is never "new".
  */
-export function isFreshlyCreatedAuthUser(user: User): boolean {
-  const created = Date.parse(user.created_at);
-  if (!Number.isFinite(created) || Date.now() - created > FRESH_MS) return false;
-  const identities = user.identities ?? [];
-  if (identities.some((i) => i.provider === "email")) return false;
-  return !identities.some((i) => {
-    const t = Date.parse(i.created_at ?? "");
-    return Number.isFinite(t) && Date.now() - t > FRESH_MS;
-  });
+export function isFirstTimeAuthUser(user: User, hasProfile: boolean | null): boolean {
+  if (hasProfile !== false) return false;
+  return !(user.identities ?? []).some((i) => i.provider === "email");
+}
+
+/** Does this Auth user have any school profile? null means the lookup failed or the service key is missing. */
+export async function hasSchoolProfile(userId: string): Promise<boolean | null> {
+  const admin = createAdminClient();
+  if (!admin) return null;
+  const { count, error } = await admin
+    .from("app_users")
+    .select("id", { count: "exact", head: true })
+    .eq("auth_user_id", userId);
+  if (error) {
+    console.error("hasSchoolProfile: lookup failed", error.code ?? error.message);
+    return null;
+  }
+  return (count ?? 0) > 0;
 }
 
 /** Same first-time rules as email-code sign-in: imported email, school invite, family code, or self-serve /start. */
@@ -66,13 +75,6 @@ export function wasInviteRefused(user: User): boolean {
   return meta?.vf_invite_refused === true;
 }
 
-function isBanned(user: User): boolean {
-  const until = (user as User & { banned_until?: string | null }).banned_until;
-  if (!until) return false;
-  const t = Date.parse(until);
-  return Number.isFinite(t) && t > Date.now();
-}
-
 /** Clear a leftover ban and vf_invite_refused flag after a later invite or /start check passes. */
 export async function clearInviteRefusal(userId: string): Promise<boolean> {
   const admin = createAdminClient();
@@ -85,56 +87,78 @@ export async function clearInviteRefusal(userId: string): Promise<boolean> {
     ban_duration: "none",
   });
   if (error) {
-    console.error("clearInviteRefusal: update failed");
+    console.error("clearInviteRefusal: update failed", error.status ?? error.message);
     return false;
   }
   return true;
 }
 
-async function findAuthUserByEmail(email: string): Promise<User | null> {
-  const admin = createAdminClient();
-  if (!admin) return null;
-  const target = normalizeEmail(email);
-  for (let page = 1; page <= 20; page++) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) {
-      console.error("findAuthUserByEmail: list failed");
-      return null;
-    }
-    const found = data.users.find((u) => normalizeEmail(u.email ?? "") === target) ?? null;
-    if (found) return found;
-    if (data.users.length < 200) break;
-  }
-  return null;
-}
-
-/** If an invited email-code sign-in hits a banned leftover Auth user, lift the ban and flag. */
+/**
+ * If an invited email-code sign-in matches a leftover Auth user that THIS APP banned
+ * (app_metadata.vf_invite_refused), lift the ban and the flag. Bans an operator set by hand
+ * (no flag) are never touched. Returns false only when a flagged user exists and could not
+ * be cleared, or the lookup failed.
+ */
 export async function clearInviteRefusalForEmail(email: string): Promise<boolean> {
-  const user = await findAuthUserByEmail(email);
-  if (!user) return true;
-  if (!wasInviteRefused(user) && !isBanned(user)) return true;
-  return clearInviteRefusal(user.id);
+  const admin = createAdminClient();
+  if (!admin) {
+    console.error("clearInviteRefusalForEmail: SUPABASE_SERVICE_ROLE_KEY is not set");
+    return false;
+  }
+  const { data, error } = await admin.rpc("invite_refused_user_id", { p_email: normalizeEmail(email) });
+  if (error) {
+    console.error("clearInviteRefusalForEmail: lookup failed", error.code ?? error.message);
+    return false;
+  }
+  if (!data || typeof data !== "string") return true; // nobody flagged for this address
+  return clearInviteRefusal(data);
 }
 
-/** Remove a just-created uninvited Auth user so a later sign-in cannot treat them as existing. */
+/**
+ * Remove a just-created, uninvited Google Auth user. Refuses to delete anyone who has a school
+ * profile (deleting an Auth user cascades to their school data). If the delete fails the user
+ * is banned and flagged so a later genuine invite can lift it; failures of the ban are logged.
+ */
 export async function deleteFreshAuthUser(userId: string): Promise<boolean> {
   const admin = createAdminClient();
   if (!admin) {
     console.error("deleteFreshAuthUser: SUPABASE_SERVICE_ROLE_KEY is not set; cannot delete an uninvited Auth user");
     return false;
   }
-  const { error } = await admin.auth.admin.deleteUser(userId);
-  if (error) {
-    console.error("deleteFreshAuthUser: delete failed");
-    try {
-      await admin.auth.admin.updateUserById(userId, {
-        app_metadata: { vf_invite_refused: true },
-        ban_duration: "876000h",
-      });
-    } catch {
-      /* best effort */
-    }
+  if ((await hasSchoolProfile(userId)) !== false) {
+    console.error("deleteFreshAuthUser: not deleting (school profile exists or could not be checked)");
     return false;
   }
-  return true;
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (!error) return true;
+  console.error("deleteFreshAuthUser: delete failed", error.status ?? error.message);
+  const ban = await admin.auth.admin.updateUserById(userId, {
+    app_metadata: { vf_invite_refused: true },
+    ban_duration: "876000h",
+  });
+  if (ban.error) {
+    console.error("deleteFreshAuthUser: ban also failed; delete this Auth user by hand", ban.error.status ?? ban.error.message);
+  }
+  return false;
+}
+
+/**
+ * Gate a Google sign-in that already exchanged its code for a session. Returns "refuse" when the
+ * caller must sign the person out. A brand-new, empty Auth user (no school profile, no email
+ * identity) must pass the same first-time rules as an emailed code, or it is deleted (or banned
+ * if the delete fails). Anyone with a school profile is never touched. If the profile lookup
+ * itself fails (for example the service key is missing) nobody is deleted, and the sign-in is refused.
+ */
+export async function gateGoogleSignIn(user: User, nextPath: string | null | undefined): Promise<"ok" | "refuse"> {
+  const profile = await hasSchoolProfile(user.id);
+  if (profile === null) return "refuse";
+  if (!isFirstTimeAuthUser(user, profile)) return "ok";
+  const allowed = await firstTimeSignInAllowed({ email: user.email, nextPath });
+  if (allowed) {
+    // A later genuine invite or /start lifts a leftover flag; never auto-refuse on the flag alone.
+    if (wasInviteRefused(user)) await clearInviteRefusal(user.id);
+    return "ok";
+  }
+  await deleteFreshAuthUser(user.id); // refuses to delete anyone with a school profile
+  return "refuse";
 }

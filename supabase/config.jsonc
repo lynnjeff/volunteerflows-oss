@@ -242,7 +242,9 @@
       // Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
       "sign_in_sign_ups": 30,
       // Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-      "token_verifications": 10,
+      // Keep 30 (Supabase's default) on a hosted project too: a school on one Wi-Fi network shares this limit
+      // for every code entry. This file only affects the local stack; set the hosted value in the dashboard.
+      "token_verifications": 30,
       // Number of Web3 logins that can be made in a 5 minute interval per IP address.
       "web3": 30
     },
@@ -322,7 +324,7 @@
 
     // Passwords never sign anyone in. GoTrue calls this hook before issuing any access token.
     // It refuses password sign-in and a refresh of an old password session. Email-code and Google
-    // are untouched. A missing hook fails closed (all sign-ins stop). Hosted Auth must enable the
+    // are untouched. If the hook is enabled but its function is missing, every sign-in fails (500). Hosted Auth must enable the
     // same Custom Access Token hook after migration 032 is applied. See README deploy notes.
     "hook": {
       "custom_access_token": {

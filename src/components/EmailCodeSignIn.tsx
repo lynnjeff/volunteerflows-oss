@@ -42,7 +42,13 @@ export function EmailCodeSignIn({
   }, [wait]);
 
   async function sendCode(address: string) {
-    const result = await requestSignInCodeAction(address, { inviteToken, familyCode, nextPath });
+    let result: Awaited<ReturnType<typeof requestSignInCodeAction>>;
+    try {
+      result = await requestSignInCodeAction(address, { inviteToken, familyCode, nextPath });
+    } catch {
+      setError("Couldn't send the code. Check your connection and try again.");
+      return false;
+    }
     if (!result.ok) {
       setError(
         result.error === "rate"
@@ -67,15 +73,21 @@ export function EmailCodeSignIn({
     }
     setEmail(address);
     setPending(true);
-    await sendCode(address);
-    setPending(false);
+    try {
+      await sendCode(address);
+    } finally {
+      setPending(false);
+    }
   }
 
   async function onResend() {
     if (wait > 0 || pending) return;
     setPending(true);
-    await sendCode(normalizeEmail(email));
-    setPending(false);
+    try {
+      await sendCode(normalizeEmail(email));
+    } finally {
+      setPending(false);
+    }
   }
 
   async function onVerify(e: FormEvent) {
@@ -87,22 +99,26 @@ export function EmailCodeSignIn({
     }
     setPending(true);
     setError(null);
-    const supabase = createClient();
-    const address = normalizeEmail(email);
-    let { error: verifyError } = await supabase.auth.verifyOtp({
-      email: address,
-      token,
-      type: "email",
-    });
-    if (verifyError) {
-      ({ error: verifyError } = await supabase.auth.verifyOtp({
-        email: address,
+    try {
+      const supabase = createClient();
+      const { error: verifyError } = await supabase.auth.verifyOtp({
+        email: normalizeEmail(email),
         token,
-        type: "signup",
-      }));
-    }
-    if (verifyError) {
-      setError("That code didn't work. Check it and try again, or ask for a new one.");
+        type: "email",
+      });
+      if (verifyError) {
+        setError(
+          verifyError.status === 429
+            ? "Too many tries. Wait a few minutes, then try again."
+            : verifyError.status && verifyError.status >= 500
+              ? "Sign-in is having trouble right now. Try again in a minute."
+              : "That code didn't work. Check it and try again, or ask for a new one.",
+        );
+        setPending(false);
+        return;
+      }
+    } catch {
+      setError("Couldn't check the code. Check your connection and try again.");
       setPending(false);
       return;
     }

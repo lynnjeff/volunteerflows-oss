@@ -35,5 +35,28 @@ export function isRateLimit(message: string, status?: number) {
 
 export function isAlreadyExists(message: string) {
   const m = message.toLowerCase();
-  return m.includes("already") || m.includes("registered") || m.includes("exists");
+  return (
+    m.includes("already") ||
+    m.includes("registered") ||
+    m.includes("exists") ||
+    // A parallel request created the same user first (Postgres unique violation surfaced by Auth).
+    m.includes("23505") ||
+    m.includes("duplicate key")
+  );
+}
+
+/**
+ * Auth's answer when the address has no account and the request may not create one
+ * (shouldCreateUser: false). That is the normal "unknown address" result, not an outage.
+ */
+export function isSignupNotAllowed(message: string, status?: number, code?: string) {
+  const m = message.toLowerCase();
+  return (
+    code === "otp_disabled" ||
+    code === "signup_disabled" ||
+    m.includes("signups not allowed") ||
+    m.includes("signup is disabled") ||
+    m.includes("user not found") ||
+    (status === 422 && m.includes("not allowed"))
+  );
 }

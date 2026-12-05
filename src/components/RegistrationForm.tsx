@@ -63,7 +63,7 @@ export function RegistrationForm({
           <path d="M3.5 6.5l8.5 6 8.5-6" />
         </svg>
         <span>
-          Signed in with Google as <b>{email}</b>
+          Signed in as <b>{email}</b>
         </span>
       </div>
 

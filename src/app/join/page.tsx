@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export default async function JoinPage() {
-  // M4: a signed-in parent whose exact Google email was imported by a school joins that family here.
+  // M4: a signed-in parent whose exact email (Google, or an emailed code) was imported by a school joins that family here.
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) {
