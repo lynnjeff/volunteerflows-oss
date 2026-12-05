@@ -23,46 +23,109 @@ VolunteerFlows is for adults. Children never have accounts. A family may record 
 
 ## Run it locally
 
-You need Node.js 20 or newer, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
+> Setting this up with an AI assistant? Point it at [`AGENTS.md`](AGENTS.md): one ordered checklist, including what it must ask you first.
+
+You need:
+
+- Node.js 20 or newer (22.6 or newer only if you want to run the Auth probe), and `npm`
+- Docker, running
+- the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+- `psql` (the PostgreSQL command-line client). No `psql`? Use the `docker exec` alternative shown in step 4
+- `curl`, and `python3` (only for the Auth probe)
+- free ports: `3000`, and the Supabase ports in `supabase/config.jsonc` (`54321`-`54329` by default)
+
+**If those Supabase ports or the project name are already taken** (for example another local Supabase stack is running), change them in your copy before `supabase start`. This renames the project and moves every `543xx` port to `583xx`:
 
 ```bash
-git clone <this repo> volunteerflows && cd volunteerflows
-npm ci
-
-# 1. Start the local Supabase stack (applies every migration in supabase/migrations on first start)
-supabase start
-#    It prints the API URL and an anon key. To rebuild the database from scratch later: supabase db reset
-#    Sign-in codes arrive in Inbucket (the URL supabase start prints, often http://127.0.0.1:54324).
-
-# 2. Optional: Google as a second sign-in method. Create an OAuth client in Google Cloud Console
-#    (type: Web application) with the authorized redirect URI
-#    http://127.0.0.1:54321/auth/v1/callback  and export its id and secret in your shell.
-# export GOOGLE_CLIENT_ID=...
-# export GOOGLE_CLIENT_SECRET=...
-
-# 3. Configure the app
-cp .env.example .env.local
-#    Paste the anon key into NEXT_PUBLIC_SUPABASE_ANON_KEY, and the service_role key into
-#    SUPABASE_SERVICE_ROLE_KEY (server only; never NEXT_PUBLIC_). The service role key is
-#    used only to create an Auth user for an invited first-time email-code sign-in.
-
-npm run dev        # http://localhost:3000
+sed -i.bak -e 's/"project_id": "volunteerflows-oss"/"project_id": "my-volunteerflows"/' \
+           -e 's/\b543\([0-9][0-9]\)\b/583\1/g' supabase/config.jsonc && rm supabase/config.jsonc.bak
 ```
 
-### Create your first school
+Nothing below hard-codes a port: URLs and keys come from `supabase status`.
+
+### 1. Install and start the database
+
+```bash
+git clone https://github.com/lynnjeff/volunteerflows-oss.git volunteerflows && cd volunteerflows
+npm ci
+supabase start     # applies every migration in supabase/migrations on first start; the first run downloads Docker images
+```
+
+To rebuild the database from scratch later: `supabase db reset`.
+
+### 2. Configure the app
+
+```bash
+cp .env.example .env.local
+eval "$(supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL|MAILPIT_URL|INBUCKET_URL)=')"
+sed -i.bak -e "s|^NEXT_PUBLIC_SUPABASE_URL=.*|NEXT_PUBLIC_SUPABASE_URL=$API_URL|" \
+           -e "s|^NEXT_PUBLIC_SUPABASE_ANON_KEY=.*|NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY|" \
+           -e "s|^SUPABASE_SERVICE_ROLE_KEY=.*|SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY|" .env.local && rm .env.local.bak
+```
+
+That copies the three local Supabase values into `.env.local` without printing them: `API_URL` is the Supabase URL, `ANON_KEY` is the anon key, and `SERVICE_ROLE_KEY` is the service role key (server only; never put it in a `NEXT_PUBLIC_` variable). The service role key is used only to create the Auth user for an invited first-time email-code sign-in. Newer CLIs also print `PUBLISHABLE_KEY` and `SECRET_KEY`; the app wants the `ANON_KEY` and `SERVICE_ROLE_KEY` values.
+
+Then open `.env.local` and set the five operator lines (`NEXT_PUBLIC_OPERATOR_NAME`, `NEXT_PUBLIC_OPERATOR_ADDRESS`, `NEXT_PUBLIC_CONTACT_EMAIL`, `NEXT_PUBLIC_GOVERNING_LAW`, `NEXT_PUBLIC_LEGAL_EFFECTIVE_DATE`). They show on the Privacy Policy and Terms and are baked in when you build. Optional Google sign-in is in "Google sign-in (optional)" below.
+
+### 3. Build and run
+
+```bash
+npm run build && npm run start     # http://localhost:3000
+```
+
+`NEXT_PUBLIC_*` values are baked in at build time, so rebuild after changing any of them. Other variables only need a restart. `npm run dev` also works (the security policy is relaxed for development only, see below), but it is slower and is not what you should judge or deploy.
+
+### Reading sign-in codes (local mail catcher)
+
+Local sign-in codes are not sent anywhere. They land in the Supabase mail catcher, **Mailpit** on current CLIs (Inbucket on older ones). Its address is `MAILPIT_URL` in `supabase status -o env`, which is `http://127.0.0.1:54324` by default (the `local_smtp.port` in `supabase/config.jsonc`). Open it in a browser, or from a script:
+
+```bash
+curl -s -X DELETE "$MAILPIT_URL/api/v1/messages"                 # optional: empty the inbox before you request a code
+# ...request a code in the app, then:
+curl -s "$MAILPIT_URL/api/v1/message/latest" | grep -oE '\\n[0-9]{6}\\n' | head -1 | tr -dc 0-9
+```
+
+A code works once and expires in 10 minutes. A second request for the same address within 60 seconds is refused ("wait a minute").
+
+### Create your first school (local)
 
 A fresh database has no schools, and school creation is locked on purpose (migration `030`). To create the first one:
 
-1. In `.env.local` set `SELF_SERVE_SIGNUP_ENABLED=true` and restart `npm run dev`.
-2. In Supabase Studio (the URL printed by `supabase start`), open the SQL editor and run:
-   ```sql
-   REVOKE ALL ON FUNCTION public.create_org(text, text, numeric) FROM PUBLIC, anon;
-   GRANT EXECUTE ON FUNCTION public.create_org(text, text, numeric) TO authenticated;
+1. In `.env.local` set `SELF_SERVE_SIGNUP_ENABLED=true` and restart the app (`npm run start`; stop it first if it is running).
+2. Allow school creation in the database. From a terminal (`DB_URL` was set in step 2; if you opened a new terminal, run `eval "$(supabase status -o env 2>/dev/null | grep '^DB_URL=')"` first):
+   ```bash
+   psql "$DB_URL" -c "REVOKE ALL ON FUNCTION public.create_org(text, text, numeric) FROM PUBLIC, anon;" \
+                  -c "GRANT EXECUTE ON FUNCTION public.create_org(text, text, numeric) TO authenticated;"
    ```
-3. Sign in with the emailed 6-digit code (read it in Inbucket) or with Google, then go to `/start` to create a school. You become its administrator.
-4. Turn it off again: set `SELF_SERVE_SIGNUP_ENABLED` back to empty and run `REVOKE ALL ON FUNCTION public.create_org(text, text, numeric) FROM PUBLIC, anon, authenticated; GRANT EXECUTE ON FUNCTION public.create_org(text, text, numeric) TO service_role;`
+   No `psql`? Run the same two statements with `docker exec -i supabase_db_<project_id> psql -U postgres -c "<statement>"` (`<project_id>` is in `supabase/config.jsonc`, `volunteerflows-oss` unless you renamed it). Or paste them into the SQL editor in Supabase Studio (the `STUDIO_URL` from `supabase status`).
+3. **Open `http://localhost:3000/start` first.** You are sent to the sign-in page. Enter your email, then the 6-digit code from the mail catcher, and you land back on `/start`. **Do not start from `/login`:** with Auth sign-up off, a code is only emailed to a brand-new address when the sign-in began at `/start`. From `/login` the page still says "We sent a 6-digit code", but nothing is sent. (Google also works here, once the Google settings below are in place.)
+4. Create the school (name, school year, hours goal). You become its administrator. You are then asked once for your own name and **at least one child's first name**, plus the consent tick box, like every family.
+5. Turn school creation off again: set `SELF_SERVE_SIGNUP_ENABLED` back to empty, restart the app, and run:
+   ```bash
+   psql "$DB_URL" -c "REVOKE ALL ON FUNCTION public.create_org(text, text, numeric) FROM PUBLIC, anon, authenticated; GRANT EXECUTE ON FUNCTION public.create_org(text, text, numeric) TO service_role;"
+   ```
 
-After that, administrators invite parents with invite links, and families join each other with family codes.
+### Invite people
+
+- **Coordinators (more administrators):** sign in, open **Admin, Invite**, set **Role** to **Admin**, **Create link**. Admin links expire after 7 days and work once by default.
+- **Parents:** the same page with **Role: Parent**. Parent links default to unlimited uses and no expiry. You can limit both.
+- Each link is shown **once**, in a box under the form (links are stored only as a hash). Copy it then. Send it to the person; they open it on their own device, sign in with the emailed code, tick the consent box and add their children.
+- **Family codes:** a parent opens **Profile**, then **Invite another adult**, then **Make a new link**. Whoever opens that link joins the same family.
+
+### Google sign-in (optional)
+
+Skip this unless you want it. Create an OAuth client in Google Cloud Console (type: Web application) with the authorized redirect URI `http://127.0.0.1:54321/auth/v1/callback` (use your own API port if you moved it), then export its id and secret in the shell where you run `supabase start`:
+
+```bash
+export GOOGLE_CLIENT_ID=...
+export GOOGLE_CLIENT_SECRET=...
+```
+
+`supabase/config.jsonc` ships with Google enabled and empty credentials, so without them the "Continue with Google" button shows an error. If you do not want Google, set `auth.external.google.enabled` to `false` in that file.
+
+### Development mode
+
+`npm run dev` works. Next's development mode evaluates strings as JavaScript, which the production Content-Security-Policy forbids, so `next.config.ts` adds `'unsafe-eval'` to `script-src` only when `NODE_ENV` is `development`. Production builds (`npm run build`, `npm run start`) keep the strict policy; `npm test` checks that.
 
 ## Environment variables
 
