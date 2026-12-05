@@ -53,7 +53,7 @@ export function EmailCodeSignIn({
       setError(
         result.error === "rate"
           ? "Please wait a minute before asking for another code."
-          : "Couldn't send the code. Check the address and try again.",
+          : "Couldn't send the code. Try again in a minute.",
       );
       return false;
     }

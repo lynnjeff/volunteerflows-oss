@@ -34,9 +34,15 @@ async function sendCode(email: string) {
  * Auth still emails a code to a banned user (and the code would then fail to verify). Only a
  * ban this app set (app_metadata.vf_invite_refused) is lifted, never an operator's own ban.
  *
- * Real failures (Auth or the email service is down, a create or unban failed) return
- * { ok: false, error: "send" }. They do not depend on which address was typed, so they do not
- * reveal who is invited.
+ * Real failures that we can see for every address (Auth itself is down, the invite check cannot
+ * run because the service key is missing or the RPC failed, a create or unban failed) return
+ * { ok: false, error: "send" }. Those do not depend on which address was typed.
+ *
+ * An email outage is different. Auth only tries to send mail for an address that already has an
+ * account, so a known address gets "send" and an unknown address still gets the generic success
+ * result. A repeat request within 60 seconds is the same kind of difference ("wait a minute" only
+ * for existing accounts). We cannot close that without first creating an account or probing the
+ * mailer, which we do not do.
  */
 export async function requestSignInCodeAction(
   rawEmail: string,
@@ -51,7 +57,7 @@ export async function requestSignInCodeAction(
     familyCode: opts?.familyCode,
     nextPath: opts?.nextPath,
   });
-  if (invited && !(await clearInviteRefusalForEmail(email))) {
+  if (invited === true && !(await clearInviteRefusalForEmail(email))) {
     return { ok: false, error: "send" };
   }
 
@@ -62,6 +68,7 @@ export async function requestSignInCodeAction(
     console.error("requestSignInCodeAction: code request failed", first.error.status ?? first.error.message);
     return { ok: false, error: "send" };
   }
+  if (invited === null) return { ok: false, error: "send" }; // invite check unavailable (key missing or RPC failed); logged above
   if (!invited) return { ok: true };
 
   const admin = createAdminClient();
@@ -70,7 +77,14 @@ export async function requestSignInCodeAction(
     return { ok: false, error: "send" };
   }
 
-  const created = await admin.auth.admin.createUser({ email, email_confirm: true });
+  let created = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (created.error && !isAlreadyExists(created.error.message) && (created.error.status ?? 500) >= 500) {
+    // A parallel request for the same address makes Auth answer a bare 500 "Database error creating new user"
+    // (the 23505 shows only in Auth's own log). Ask once more: "already registered" means the other request won
+    // and is sending the code, so do not send a second one.
+    created = await admin.auth.admin.createUser({ email, email_confirm: true });
+    if (created.error && isAlreadyExists(created.error.message)) return { ok: true };
+  }
   if (created.error && !isAlreadyExists(created.error.message)) {
     console.error("requestSignInCodeAction: could not create invited Auth user", created.error.status ?? created.error.message);
     return { ok: false, error: "send" };

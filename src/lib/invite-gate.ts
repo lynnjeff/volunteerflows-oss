@@ -41,7 +41,7 @@ export async function firstTimeSignInAllowed(opts: {
   inviteToken?: string;
   familyCode?: string;
   nextPath?: string | null;
-}): Promise<boolean> {
+}): Promise<boolean | null> {
   const nextPath = safeNextPath(opts.nextPath, {
     allowOwnInvite: true,
     blockStart: !selfServeSignupEnabled(),
@@ -56,7 +56,7 @@ export async function firstTimeSignInAllowed(opts: {
   const admin = createAdminClient();
   if (!admin) {
     console.error("firstTimeSignInAllowed: SUPABASE_SERVICE_ROLE_KEY is not set; cannot confirm an invite");
-    return false;
+    return null;
   }
   const { data, error } = await admin.rpc("email_code_signup_allowed", {
     p_email: email,
@@ -64,8 +64,8 @@ export async function firstTimeSignInAllowed(opts: {
     p_family_code: familyCode,
   });
   if (error) {
-    console.error("firstTimeSignInAllowed: invite check failed");
-    return false;
+    console.error("firstTimeSignInAllowed: invite check failed", error.code ?? error.message);
+    return null;
   }
   return data === true;
 }
@@ -147,13 +147,17 @@ export async function deleteFreshAuthUser(userId: string): Promise<boolean> {
  * caller must sign the person out. A brand-new, empty Auth user (no school profile, no email
  * identity) must pass the same first-time rules as an emailed code, or it is deleted (or banned
  * if the delete fails). Anyone with a school profile is never touched. If the profile lookup
- * itself fails (for example the service key is missing) nobody is deleted, and the sign-in is refused.
+ * itself fails (for example the service key is missing), nobody is deleted. A person who already
+ * has an email identity can still sign in; every other Google user, including existing Google-only
+ * parents, is refused until the check can run.
  */
 export async function gateGoogleSignIn(user: User, nextPath: string | null | undefined): Promise<"ok" | "refuse"> {
   const profile = await hasSchoolProfile(user.id);
-  if (profile === null) return "refuse";
+  // Could not check. An email-identity user is never new, so let them through; refuse (never delete) the rest.
+  if (profile === null) return (user.identities ?? []).some((i) => i.provider === "email") ? "ok" : "refuse";
   if (!isFirstTimeAuthUser(user, profile)) return "ok";
   const allowed = await firstTimeSignInAllowed({ email: user.email, nextPath });
+  if (allowed === null) return "refuse"; // could not check: refuse, delete nobody
   if (allowed) {
     // A later genuine invite or /start lifts a leftover flag; never auto-refuse on the flag alone.
     if (wasInviteRefused(user)) await clearInviteRefusal(user.id);
